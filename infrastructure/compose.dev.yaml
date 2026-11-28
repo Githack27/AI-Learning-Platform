@@ -1,0 +1,57 @@
+services:
+  api:
+    image: ai-learning-platform-api:dev
+    build: { target: development }
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ../apps/ai-learning-platform-api/src:/app/src:ro
+  webapp:
+    image: ai-learning-platform-webapp:dev
+    build: { target: development }
+    read_only: false
+    environment:
+      API_PROXY_TARGET: http://api:3000
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-false}
+    command: [npm, run, dev, --, --host, 0.0.0.0, --port, '8080']
+    volumes:
+      - ../apps/ai-learning-platform-webapp/src:/app/src:ro
+      - ../apps/ai-learning-platform-webapp/public:/app/public:ro
+      - ../apps/ai-learning-platform-webapp/index.html:/app/index.html:ro
+      - ../apps/ai-learning-platform-webapp/vite.config.js:/app/vite.config.js:ro
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:8080').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+  python:
+    image: ai-learning-platform-python:dev
+    build: { target: development }
+    command:
+      [
+        python,
+        -m,
+        uvicorn,
+        app.main:app,
+        --host,
+        0.0.0.0,
+        --port,
+        '8000',
+        --reload,
+        --reload-dir,
+        /app/app,
+        --limit-concurrency,
+        '64',
+        --timeout-keep-alive,
+        '5',
+        --no-access-log,
+        --log-config,
+        app/logging.json,
+      ]
+    volumes:
+      - ../apps/ai-learning-platform-python/app:/app/app:ro

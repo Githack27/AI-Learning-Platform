@@ -1,0 +1,446 @@
+name: ai-learning-platform
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: '10m', max-file: '3' }
+
+x-api-environment: &api-environment
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: '3000'
+  DATABASE_URL: postgresql://${APP_DB_USER:-learning_platform}:${APP_DB_PASSWORD:-learning_platform_dev}@postgres:5432/${APP_DB_NAME:-ai_learning_platform}
+  TEST_DATABASE_URL: postgresql://${APP_DB_USER:-learning_platform}:${APP_DB_PASSWORD:-learning_platform_dev}@postgres:5432/ai_learning_platform_test
+  REDIS_URL: redis://:${REDIS_PASSWORD:?Run npm run setup}@redis:6379/0
+  APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:38000}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  LOG_PROCESS_NAME: ed-api
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  TRUST_PROXY_HOPS: '1'
+  API_DB_POOL_SIZE: ${API_DB_POOL_SIZE:-8}
+  LITELLM_BASE_URL: http://litellm:4000/v1
+  LITELLM_API_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
+  PYTHON_SERVICE_URL: http://python:8000
+  MILVUS_URI: http://milvus:19530
+
+services:
+  # Keep the service name and volume to preserve the existing application database.
+  postgres:
+    container_name: ed-postgres
+    <<: *defaults
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${APP_DB_NAME:-ai_learning_platform}
+      POSTGRES_USER: ${APP_DB_USER:-learning_platform}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-learning_platform_dev}
+    command:
+      [
+        postgres,
+        -c,
+        shared_buffers=128MB,
+        -c,
+        work_mem=4MB,
+        -c,
+        maintenance_work_mem=64MB,
+        -c,
+        max_connections=50,
+        -c,
+        max_wal_size=1GB,
+      ]
+    ports: ['127.0.0.1:${APP_DB_PORT:-38432}:5432']
+    volumes: [postgres_data:/var/lib/postgresql]
+    shm_size: 256m
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      test:
+        [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  redis:
+    container_name: ed-redis
+    <<: *defaults
+    image: redis:8.2-alpine
+    ports: ['127.0.0.1:${REDIS_PORT:-38379}:6379']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run npm run setup}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run npm run setup}
+    command:
+      [
+        sh,
+        -c,
+        'exec redis-server /usr/local/etc/redis/redis.conf --requirepass "$${REDIS_PASSWORD}"',
+      ]
+    volumes:
+      - redis_data:/data
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    mem_limit: 384m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    container_name: ed-migrate
+    image: ai-learning-platform-api:local
+    build: { context: ../apps/ai-learning-platform-api, target: runtime }
+    environment: *api-environment
+    command: [node, src/db/manage.js, init]
+    restart: 'no'
+    init: true
+    mem_limit: 384m
+    cpus: 0.75
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    container_name: ed-api
+    <<: *defaults
+    image: ai-learning-platform-api:local
+    ports: ['127.0.0.1:${API_PORT:-38001}:3000']
+    build: { context: ../apps/ai-learning-platform-api, target: runtime }
+    environment: *api-environment
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  webapp:
+    container_name: ed-webapp
+    <<: *defaults
+    image: ai-learning-platform-webapp:local
+    build: { context: ../apps/ai-learning-platform-webapp, target: runtime }
+    ports: ['127.0.0.1:${WEB_PORT:-38000}:8080']
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+  litellm-db:
+    container_name: ed-litellm-db
+    <<: *defaults
+    profiles: [ai]
+    image: postgres:18-alpine
+    ports: ['127.0.0.1:${LITELLM_DB_PORT:-38433}:5432']
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD:?Run npm run setup}
+    command:
+      [
+        postgres,
+        -c,
+        shared_buffers=96MB,
+        -c,
+        work_mem=2MB,
+        -c,
+        maintenance_work_mem=64MB,
+        -c,
+        max_connections=30,
+        -c,
+        max_wal_size=512MB,
+      ]
+    volumes: [litellm_postgres_data:/var/lib/postgresql]
+    shm_size: 128m
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U litellm -d litellm]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  ollama:
+    container_name: ed-ollama
+    <<: *defaults
+    profiles: [ai]
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.14}
+    ports: ['127.0.0.1:${OLLAMA_PORT:-38434}:11434']
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-4096}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-5m}
+      OLLAMA_NUM_PARALLEL: ${OLLAMA_NUM_PARALLEL:-1}
+      OLLAMA_MAX_LOADED_MODELS: ${OLLAMA_MAX_LOADED_MODELS:-1}
+      OLLAMA_MAX_QUEUE: ${OLLAMA_MAX_QUEUE:-32}
+    volumes: [ollama_data:/root/.ollama]
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-4g}
+    cpus: ${OLLAMA_CPU_LIMIT:-4}
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 15s
+
+  litellm:
+    container_name: ed-litellm
+    <<: *defaults
+    profiles: [ai]
+    image: ${LITELLM_IMAGE:-docker.litellm.ai/berriai/litellm:v1.111.0}
+    command:
+      [
+        --config,
+        /app/config.yaml,
+        --host,
+        0.0.0.0,
+        --port,
+        '4000',
+        --num_workers,
+        '1',
+      ]
+    environment:
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?Run npm run setup}@litellm-db:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Run npm run setup}
+      UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
+      UI_PASSWORD: ${LITELLM_UI_PASSWORD:?Run npm run setup}
+      STORE_MODEL_IN_DB: 'True'
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run npm run setup}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-ollama_chat/llama3.2:3b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-ollama/nomic-embed-text}
+      LITELLM_TELEMETRY: 'False'
+      LITELLM_LOCAL_MODEL_COST_MAP: 'True'
+      DO_NOT_TRACK: 'true'
+    volumes: [./litellm/config.yaml:/app/config.yaml:ro]
+    ports: ['127.0.0.1:${LITELLM_PORT:-38400}:4000']
+    mem_limit: ${LITELLM_MEMORY_LIMIT:-1536m}
+    cpus: 1.5
+    stop_grace_period: 45s
+    depends_on:
+      litellm-db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      ollama: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          python,
+          -c,
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/readiness', timeout=5)",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 18
+      start_period: 120s
+
+  etcd:
+    container_name: ed-etcd
+    <<: *defaults
+    profiles: [ai]
+    image: quay.io/coreos/etcd:v3.5.25
+    ports:
+      - '127.0.0.1:${ETCD_PORT:-38279}:2379'
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: '1000'
+      ETCD_QUOTA_BACKEND_BYTES: '4294967296'
+      ETCD_SNAPSHOT_COUNT: '50000'
+    command:
+      [
+        etcd,
+        --advertise-client-urls=http://etcd:2379,
+        --listen-client-urls=http://0.0.0.0:2379,
+        --data-dir=/etcd,
+      ]
+    volumes: [etcd_data:/etcd]
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD, etcdctl, endpoint, health]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  minio:
+    container_name: ed-minio
+    <<: *defaults
+    profiles: [ai]
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
+    ports:
+      - '127.0.0.1:${MINIO_PORT:-38900}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-38901}:9001'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-learning_platform}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Run npm run setup}
+    command: [minio, server, /minio_data, --console-address, ':9001']
+    volumes: [minio_data:/minio_data]
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: [CMD, mc, ready, local]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  milvus-volume-init:
+    container_name: ed-milvus-init
+    profiles: [ai]
+    image: ${MILVUS_IMAGE:-milvusdb/milvus:v3.0.6}
+    user: '0:0'
+    network_mode: none
+    read_only: true
+    restart: 'no'
+    mem_limit: 128m
+    cpus: 0.5
+    entrypoint: [/bin/sh, -c]
+    command:
+      - |
+        set -eu
+        uid="$$(id -u milvus)"
+        gid="$$(id -g milvus)"
+        marker="/var/lib/milvus/.milvus-volume-owner-$${uid}-$${gid}"
+        if [ ! -e "$${marker}" ]; then
+          chown -R "$${uid}:$${gid}" /var/lib/milvus
+          touch "$${marker}"
+          chown "$${uid}:$${gid}" "$${marker}"
+        fi
+    volumes: [milvus_data:/var/lib/milvus]
+
+  milvus:
+    container_name: ed-milvus
+    <<: *defaults
+    profiles: [ai]
+    image: ${MILVUS_IMAGE:-milvusdb/milvus:v3.0.6}
+    ports:
+      - '127.0.0.1:${MILVUS_PORT:-39530}:19530'
+      - '127.0.0.1:${MILVUS_HEALTH_PORT:-39091}:9091'
+    command: [milvus, run, standalone]
+    # Matches the upstream standalone configuration for its native vector engine.
+    security_opt: [seccomp:unconfined]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+      MINIO_REGION: us-east-1
+      MINIO_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-learning_platform}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Run npm run setup}
+      GOMAXPROCS: '2'
+      GOMEMLIMIT: 1536MiB
+    volumes: [milvus_data:/var/lib/milvus]
+    shm_size: 512m
+    mem_limit: ${MILVUS_MEMORY_LIMIT:-3g}
+    cpus: ${MILVUS_CPU_LIMIT:-2}
+    stop_grace_period: 60s
+    depends_on:
+      milvus-volume-init: { condition: service_completed_successfully }
+      etcd: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:9091/healthz]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 90s
+
+  python:
+    container_name: ed-python
+    <<: *defaults
+    profiles: [ai]
+    image: ai-learning-platform-python:local
+    ports: ['127.0.0.1:${PYTHON_PORT:-38002}:8000']
+    build: { context: ../apps/ai-learning-platform-python, target: runtime }
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Run npm run setup}@redis:6379/1
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_API_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
+      MILVUS_URI: http://milvus:19530
+      MILVUS_HEALTH_URL: http://milvus:9091/healthz
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.75
+    depends_on:
+      redis: { condition: service_healthy }
+      litellm: { condition: service_healthy }
+      milvus: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          CMD,
+          python,
+          -c,
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)",
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 15s
+
+  api-test:
+    container_name: ed-api-test
+    image: ed-api-test:local
+    profiles: [tools]
+    build: { context: ../apps/ai-learning-platform-api, target: test }
+    environment: *api-environment
+    init: true
+    mem_limit: 768m
+    cpus: 1.0
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  webapp-test:
+    container_name: ed-webapp-test
+    image: ed-webapp-test:local
+    profiles: [tools]
+    build: { context: ../apps/ai-learning-platform-webapp, target: test }
+    init: true
+    mem_limit: 1g
+    cpus: 1.5
+
+  python-test:
+    container_name: ed-python-test
+    image: ed-python-test:local
+    profiles: [tools]
+    build: { context: ../apps/ai-learning-platform-python, target: test }
+    init: true
+    mem_limit: 256m
+    cpus: 0.75
+
+volumes:
+  postgres_data:
+  litellm_postgres_data:
+  redis_data:
+  ollama_data:
+  etcd_data:
+  minio_data:
+  milvus_data:

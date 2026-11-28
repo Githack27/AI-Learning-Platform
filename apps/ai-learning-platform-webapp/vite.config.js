@@ -5,8 +5,32 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    proxy: {
-      '/api': 'http://127.0.0.1:3000',
+    port: 5173,
+    strictPort: true,
+    watch: {
+      usePolling: process.env.VITE_USE_POLLING === 'true',
+      interval: 300,
     },
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:3000',
+        configure(proxy) {
+          proxy.on('proxyReq', (proxyRequest, request) => {
+            proxyRequest.setHeader(
+              'X-Forwarded-For',
+              request.socket.remoteAddress || '127.0.0.1',
+            )
+            proxyRequest.setHeader(
+              'X-Forwarded-Proto',
+              request.socket.encrypted ? 'https' : 'http',
+            )
+          })
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    clearMocks: true,
   },
 })

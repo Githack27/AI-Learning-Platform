@@ -1,0 +1,27 @@
+{
+  "name": "ai-learning-platform",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "setup": "node scripts/platform.mjs setup",
+    "dev": "node scripts/platform.mjs dev",
+    "dev:core": "node scripts/platform.mjs dev --core",
+    "start": "node scripts/platform.mjs start",
+    "start:core": "node scripts/platform.mjs start --core",
+    "stop": "node scripts/platform.mjs stop",
+    "down": "node scripts/platform.mjs down",
+    "logs": "node scripts/platform.mjs logs",
+    "status": "node scripts/platform.mjs status",
+    "cleanup": "node scripts/platform.mjs cleanup",
+    "build": "node scripts/platform.mjs build",
+    "check": "node scripts/platform.mjs check",
+    "test": "node scripts/platform.mjs test",
+    "db:setup": "node scripts/platform.mjs db:setup",
+    "db:sync-boards": "node scripts/platform.mjs db:sync-boards",
+    "models:pull": "node scripts/platform.mjs models:pull"
+  }
+}

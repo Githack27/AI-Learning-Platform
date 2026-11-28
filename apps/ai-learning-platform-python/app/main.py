@@ -1,0 +1,64 @@
+"""Internal service foundation. Add AI workload routers without changing container lifecycle."""
+
+import asyncio
+import os
+from contextlib import asynccontextmanager
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from redis.asyncio import Redis
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # One bounded pool per process, reused across requests and closed on shutdown.
+    app.state.http = httpx.AsyncClient(
+        timeout=httpx.Timeout(5.0, connect=2.0),
+        limits=httpx.Limits(max_connections=32, max_keepalive_connections=8),
+        trust_env=False,
+    )
+    app.state.redis = Redis.from_url(
+        os.environ.get("REDIS_URL", "redis://localhost:6379/1"),
+        max_connections=8,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        decode_responses=True,
+    )
+    try:
+        yield
+    finally:
+        await app.state.redis.aclose()
+        await app.state.http.aclose()
+
+
+app = FastAPI(title="AI Learning Platform — Python Services", lifespan=lifespan)
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "ai-learning-platform-python"}
+
+
+@app.get("/ready")
+async def ready(request: Request):
+    async def check_http(url: str):
+        response = await request.app.state.http.get(url)
+        response.raise_for_status()
+        return True
+
+    gateway = os.environ.get("LITELLM_BASE_URL", "http://litellm:4000").rstrip("/")
+    vector_health = os.environ.get("MILVUS_HEALTH_URL", "http://milvus:9091/healthz")
+    checks = await asyncio.gather(
+        request.app.state.redis.ping(),
+        check_http(f"{gateway}/health/readiness"),
+        check_http(vector_health),
+        return_exceptions=True,
+    )
+    dependencies = dict(zip(("redis", "litellm", "milvus"), (not isinstance(result, BaseException) and bool(result) for result in checks)))
+    healthy = all(dependencies.values())
+    return JSONResponse(
+        {"status": "ok" if healthy else "unavailable", "dependencies": dependencies},
+        status_code=200 if healthy else 503,
+        headers={"Cache-Control": "no-store"},
+    )

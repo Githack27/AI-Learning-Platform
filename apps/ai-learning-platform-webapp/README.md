@@ -1,44 +1,56 @@
 # AI Learning Platform Webapp
 
-React application built with Vite, using JavaScript, React Fast Refresh, and Oxlint.
+React + Vite registration and sign-in experience with a responsive layout.
+Requires Node.js 22.12+ (24 LTS recommended).
 
-## Getting started
+## Development
 
-From the repository root:
+Use **`npm run dev` at the repository root** to run the complete containerized
+platform, or `npm run dev:core` for the account/UI services. Source reloads inside
+the Vite container; its dependencies stay in Linux image layers. Root `npm start`
+serves built assets through Nginx with the API on the same origin. Root `npm test`
+runs frontend, API, and Python tests in containers. The steps below are optional
+host-only development.
+
+Start the [API and PostgreSQL](../ai-learning-platform-api/README.md), then run:
 
 ```sh
-cd apps/ai-learning-platform-webapp
 npm install
-npm run dev
+npm run dev -- --port 38000
 ```
 
-Use Node.js 22.12+ or 24 LTS. Open the local URL printed by Vite.
+Open `http://127.0.0.1:38000`. A host-only Vite run forwards `/api` to the host-run API
+at `http://127.0.0.1:3000`; the containerized Vite targets `api:3000` instead.
+The host port must match the API's configured allowed origin. If changing it,
+update `APP_ORIGIN` in the API environment. For a deployed build, configure the
+hosting reverse proxy to route `/api` to Fastify on the same origin.
 
-Start the backend in a separate terminal using the instructions in
-[`../ai-learning-platform-api/README.md`](../ai-learning-platform-api/README.md).
-The page fetches a sample greeting from `/api/hello`, shows loading and connection
-errors, and provides a button to retry the request.
+## Experience
 
-Vite's [development proxy](https://vite.dev/config/server-options#server-proxy)
-forwards `/api` requests to `http://127.0.0.1:3000`, so local requests use the same
-origin without a CORS plugin. Vite preview also inherits this proxy. For production,
-configure your web server or reverse proxy to route `/api` to the Fastify backend.
+- **Account details:** name, unique username, email, optional Indian mobile, password,
+  and password confirmation.
+- **Learner profile:** school, college, graduate, professional, or independent.
+  Only the selected category's details are submitted. Course choices are fetched
+  for the selected degree; changing the degree clears a stale course. Roles are
+  filtered by industry. Institution search supports entering an unlisted name.
+- **Other preferences:** language, date format, IST, goals, subjects, and a 1–5
+  interest rating for each selected subject.
+- **Sign-in:** email or username, optional 30-day session, session restoration,
+  profile summary, and sign-out.
 
-## Commands
+Back navigation preserves form entries in component memory. Passwords and session
+tokens are not written to localStorage or sessionStorage. Server validation errors
+return to the relevant registration step. Optional schema fields can be left empty;
+server-owned IDs, flags, and timestamps do not appear as editable fields.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the development server with hot module replacement. |
-| `npm run build` | Build the application for production in `dist/`. |
-| `npm run lint` | Run Oxlint checks. |
-| `npm run preview` | Serve the production build locally after building. |
+| Command           | Purpose                                                              |
+| ----------------- | -------------------------------------------------------------------- |
+| `npm run dev`     | Development server with hot module replacement.                      |
+| `npm run build`   | Production assets in `dist/`.                                        |
+| `npm run preview` | Local production-build preview; Vite inherits the development proxy. |
+| `npm test`        | Registration and sign-in interaction tests using Vitest and jsdom.   |
+| `npm run lint`    | Oxlint checks.                                                       |
 
-## Project structure
-
-- `src/App.jsx`: starter application component.
-- `src/main.jsx`: React entry point.
-- `src/App.css` and `src/index.css`: component and global styles.
-- `public/`: static assets served without transformation.
-- `vite.config.js`: Vite configuration with the React plugin.
-
-Scaffolded with the [official Vite React template](https://vite.dev/guide/).
+`src/App.jsx` coordinates the flow; `src/components/` contains the field and step
+components; `src/api.js` handles same-origin JSON requests and errors. The design
+uses a native SVG illustration, system-font fallbacks, and optional Google Fonts.

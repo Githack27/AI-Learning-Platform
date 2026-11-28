@@ -1,0 +1,20 @@
+import postgres from 'postgres'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import * as schema from './schema.js'
+
+export function connectDatabase(url = process.env.DATABASE_URL, options = {}) {
+  if (!url)
+    throw new Error(
+      'DATABASE_URL is required. Copy .env.example to .env and start PostgreSQL first.',
+    )
+  const poolSize = Number(process.env.API_DB_POOL_SIZE || 8)
+  if (!Number.isInteger(poolSize) || poolSize < 1 || poolSize > 50)
+    throw new Error('API_DB_POOL_SIZE must be an integer from 1 to 50.')
+  const client = postgres(url, {
+    max: poolSize,
+    idle_timeout: 20,
+    connect_timeout: 10,
+    ...options,
+  })
+  return { db: drizzle(client, { schema }), client }
+}

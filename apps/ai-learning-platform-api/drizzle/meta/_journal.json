@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795851171189,
+      "tag": "0000_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795851254055,
+      "tag": "0001_degree_field_constraints",
+      "breakpoints": true
+    }
+  ]
+}

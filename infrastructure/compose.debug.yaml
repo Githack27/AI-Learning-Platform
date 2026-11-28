@@ -1,0 +1,4 @@
+# Compatibility override; the API host port is now published by the base stack.
+services:
+  api:
+    ports: ['127.0.0.1:${API_PORT:-38001}:3000']
