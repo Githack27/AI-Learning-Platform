@@ -1,0 +1,2 @@
+DROP INDEX "resource_official_link_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "resource_official_link_idx" ON "learning_resources" USING btree ("external_url","board_code","grade","academic_year","language_code") WHERE "learning_resources"."source_document_id" IS NULL;

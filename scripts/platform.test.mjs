@@ -80,6 +80,11 @@ test('cleanup only selects stopped helpers/tests owned by this project', () => {
     State: 'exited',
     Labels: { ...labels, 'com.docker.compose.service': 'migrate' },
   }
+  const databaseInit = {
+    ID: 'fff',
+    State: 'exited',
+    Labels: { ...labels, 'com.docker.compose.service': 'database-init' },
+  }
   assert.deepEqual(
     cleanupCandidates([
       ownTest,
@@ -87,8 +92,9 @@ test('cleanup only selects stopped helpers/tests owned by this project', () => {
       otherTest,
       stoppedDatabase,
       helper,
+      databaseInit,
     ]),
-    [ownTest, helper],
+    [ownTest, helper, databaseInit],
   )
 })
 

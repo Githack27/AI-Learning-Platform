@@ -1,81 +1,57 @@
-import { eq, or } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { educationBoards } from './schema.js'
+import { indianBoards, boardCatalogReviewedAt } from './indian-boards.js'
 
-export const boardQuery = `SELECT DISTINCT ?board ?boardLabel ?shortName WHERE {
-  ?board wdt:P17 wd:Q668 .
-  { ?board wdt:P31/wdt:P279* wd:Q16748868 . }
-  UNION
-  { ?board wdt:P31/wdt:P279* wd:Q15221623 . }
-  OPTIONAL { ?board wdt:P1813 ?shortName . FILTER(LANG(?shortName) = "en" || LANG(?shortName) = "") }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-} ORDER BY ?boardLabel`
-
-export async function syncBoards(db, fetcher = fetch) {
-  const url = new URL('https://query.wikidata.org/sparql')
-  url.searchParams.set('query', boardQuery)
-  url.searchParams.set('format', 'json')
-  const response = await fetcher(url, {
-    headers: {
-      Accept: 'application/sparql-results+json',
-      'User-Agent':
-        'AI-Learning-Platform/1.0 (education-board-catalog; Wikidata)',
-    },
-    signal: AbortSignal.timeout(20000),
-  })
-  if (!response.ok)
-    throw new Error(
-      `Wikidata returned HTTP ${response.status}. Existing boards are retained.`,
-    )
-  const data = await response.json()
-  if (!Array.isArray(data.results?.bindings))
-    throw new Error(
-      'Unexpected Wikidata response. Existing boards are retained.',
-    )
-  const boards = new Map()
-  for (const item of data.results.bindings) {
-    const id = item.board?.value?.split('/').pop()
-    const name = item.boardLabel?.value?.trim()
-    if (/^Q\d+$/.test(id || '') && name && name !== id) {
-      boards.set(id, {
-        wikidata_id: id,
-        name: name.slice(0, 200),
-        short_name: item.shortName?.value?.slice(0, 80) || null,
-      })
-    }
-  }
-  if (!boards.size)
-    throw new Error(
-      'Wikidata returned no labelled Indian boards. Existing boards are retained.',
-    )
+/** Reconcile the reviewed, local India catalog. Retire imported rows, never delete IDs. */
+export async function syncBoards(db) {
   await db.transaction(async (tx) => {
-    for (const [id, board] of boards) {
-      const [existing] = await tx
-        .select()
-        .from(educationBoards)
-        .where(
-          or(
-            eq(educationBoards.wikidata_id, id),
-            eq(educationBoards.name, board.name),
-          ),
+    const existing = await tx.select().from(educationBoards)
+    const byCode = new Map(existing.map((board) => [board.code, board]))
+    const codes = indianBoards.map((board) => board.code)
+    const missing = indianBoards.filter((board) => !byCode.has(board.code))
+    if (missing.length) {
+      await tx
+        .insert(educationBoards)
+        .values(
+          missing.map(({ source_url: _source, ...board }) => ({
+            ...board,
+            country_code: 'IN',
+            is_active: true,
+            synced_at: boardCatalogReviewedAt,
+          })),
         )
-        .limit(1)
-      if (existing) {
+        .onConflictDoNothing()
+    }
+    // Updating existing rows preserves CBSE/CISCE/NIOS IDs and avoids exhausting SMALLSERIAL on reseeds.
+    for (const { source_url: _source, ...board } of indianBoards) {
+      const saved = byCode.get(board.code)
+      if (
+        saved &&
+        (saved.name !== board.name ||
+          saved.short_name !== board.short_name ||
+          !saved.is_active ||
+          saved.country_code !== 'IN' ||
+          saved.synced_at?.getTime() !== boardCatalogReviewedAt.getTime())
+      ) {
         await tx
           .update(educationBoards)
-          .set({ ...board, synced_at: new Date() })
-          .where(eq(educationBoards.id, existing.id))
-      } else {
-        await tx
-          .insert(educationBoards)
-          .values({
+          .set({
             ...board,
-            code: id,
             country_code: 'IN',
-            synced_at: new Date(),
+            is_active: true,
+            synced_at: boardCatalogReviewedAt,
           })
-          .onConflictDoNothing()
+          .where(eq(educationBoards.id, saved.id))
       }
     }
+    const retiredIds = existing
+      .filter((board) => board.is_active && !codes.includes(board.code))
+      .map((board) => board.id)
+    if (retiredIds.length)
+      await tx
+        .update(educationBoards)
+        .set({ is_active: false })
+        .where(inArray(educationBoards.id, retiredIds))
   })
-  return boards.size
+  return indianBoards.length
 }

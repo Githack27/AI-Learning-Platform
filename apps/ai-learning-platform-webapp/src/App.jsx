@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from './api.js'
-import { Field, PasswordField, Icon } from './components/Field.jsx'
-import AccountStep from './components/AccountStep.jsx'
-import LearnerStep from './components/LearnerStep.jsx'
-import PreferencesStep from './components/PreferencesStep.jsx'
-import './App.css'
+import { api } from './lib/api.js'
+import { Field, PasswordField, Icon } from './components/ui/Field.jsx'
+import {
+  primaryButtonClass,
+  secondaryButtonClass,
+  textButtonClass,
+} from './components/ui/styles.js'
+import AccountStep from './components/onboarding/AccountStep.jsx'
+import LearnerStep from './components/onboarding/LearnerStep.jsx'
+import PreferencesStep from './components/onboarding/PreferencesStep.jsx'
+import LearningWorkspace from './components/workspace/LearningWorkspace.jsx'
 
 const emptyAccount = {
   first_name: '',
@@ -38,208 +43,152 @@ const copy = [
   ],
 ]
 
-function Brand() {
+function Brand({ light = false }) {
   return (
-    <a href="/" className="brand" aria-label="AI Learning Platform home">
-      <span className="brand-mark">
-        <Icon name="independent" size={23} />
+    <a
+      href="/"
+      className={`inline-flex w-fit items-center gap-3 no-underline ${
+        light ? 'text-white' : 'text-slate-900'
+      }`}
+      aria-label="AI Learning Platform home"
+    >
+      <span className="grid size-10 place-items-center rounded-xl bg-mint text-[#163e39] shadow-sm ring-1 ring-black/5">
+        <Icon name="independent" size={21} />
       </span>
-      <span>
-        learn<span className="brand-dot">.</span>
-        <small>AI LEARNING PLATFORM</small>
+      <span className="font-display text-[1.55rem] leading-none font-semibold tracking-[-0.03em]">
+        learn
+        <span className={light ? 'text-mint' : 'text-brand'}>.</span>
+        <small
+          className={`mt-1 block font-sans text-[0.55rem] font-medium tracking-[0.2em] ${
+            light ? 'text-slate-300' : 'text-slate-500'
+          }`}
+        >
+          AI LEARNING PLATFORM
+        </small>
       </span>
     </a>
   )
 }
-function LearningArt() {
+
+function BannerIcon({ name }) {
+  const paths = {
+    chat: (
+      <>
+        <path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4 3v-3A2.5 2.5 0 0 1 5 12.5v-6Z" />
+        <path d="M9 9.5h.01M12 9.5h.01M15 9.5h.01" strokeWidth="2.2" />
+      </>
+    ),
+    progress: (
+      <>
+        <path d="M5 19V13M10 19V10M15 19V11M20 19V6" />
+        <path d="m4 11 5.5-4.5L14 9l6-5" />
+      </>
+    ),
+    trophy: (
+      <>
+        <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+        <path d="M8 6H5a2 2 0 0 0 0 4h3M16 6h3a2 2 0 0 1 0 4h-3M12 13v4M8 20h8" />
+      </>
+    ),
+  }
+
   return (
     <svg
-      className="learning-art"
-      viewBox="0 0 440 340"
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="220" cy="162" r="124" stroke="#FFFFFF" strokeOpacity=".12" />
-      <circle cx="220" cy="162" r="88" stroke="#FFFFFF" strokeOpacity=".08" />
-      <path
-        d="M52 234c73-131 246-177 336-119M73 92c43 137 186 218 301 155"
-        stroke="#C8D5F7"
-        strokeOpacity=".25"
-        strokeDasharray="4 7"
-      />
-      <path d="m99 235 121-48 122 48-122 48-121-48Z" fill="#223D63" />
-      <path d="m99 235 121 48 122-48v14l-122 49-121-49v-14Z" fill="#152C4D" />
-      <path d="m130 216 90-37 91 37-91 37-90-37Z" fill="#C7D4ED" />
-      <path d="m130 216 90 37 91-37v12l-91 38-90-38v-12Z" fill="#91A5CC" />
-      <path d="m134 196 86-35 87 35-87 36-86-36Z" fill="#9EDFC5" />
-      <path d="m134 196 86 36 87-36v14l-87 36-86-36v-14Z" fill="#5AAE91" />
-      <path
-        d="M220 191c-28-29-53-43-87-44V76c36 1 63 17 87 44 24-27 51-43 87-44v71c-34 1-59 15-87 44Z"
-        fill="#F2F5FE"
-      />
-      <path
-        d="M220 120v71c25-28 53-43 87-44V76c-36 1-63 17-87 44Z"
-        fill="#D3DFF8"
-      />
-      <path
-        d="M148 96c22 3 39 13 57 30m-57-13c22 3 39 13 57 30m-57-13c22 3 39 13 57 30M236 126c17-16 35-25 54-29m-54 45c17-16 35-25 54-29m-54 45c17-16 35-25 54-29"
-        stroke="#A0B2D4"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <rect
-        x="302"
-        y="45"
-        width="46"
-        height="46"
-        rx="14"
-        fill="#9EDFC5"
-        transform="rotate(12 302 45)"
-      />
-      <path d="m318 59 2 8 8 3-8 2-3 8-2-8-8-3 8-2 3-8Z" fill="#153F38" />
-      <circle cx="99" cy="154" r="23" fill="#BAAAF0" />
-      <path
-        d="m90 154 6 6 12-13"
-        stroke="#392E66"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="224" cy="34" r="4" fill="#9EDFC5" />
-      <circle cx="358" cy="193" r="5" fill="#BAAAF0" />
-      <circle cx="138" cy="60" r="3" fill="#BAAAF0" />
-      <path
-        d="M63 201h10m-5-5v10M350 270h12m-6-6v12"
-        stroke="#9EDFC5"
-        strokeWidth="2"
-      />
+      {paths[name]}
     </svg>
   )
 }
+
 function Sidebar() {
   return (
-    <aside className="sidebar">
-      <Brand />
-      <div className="sidebar-content">
-        <span className="eyebrow">
-          A LITTLE CURIOSITY. ENDLESS POSSIBILITY.
-        </span>
-        <h1>
+    <aside className="relative hidden h-svh min-h-[680px] flex-col justify-between overflow-hidden bg-gradient-to-b from-[#09123a] via-[#0d1c54] to-[#0a1645] px-8 py-8 text-white min-[800px]:sticky min-[800px]:top-0 min-[800px]:flex lg:px-11 xl:px-14">
+      <img
+        src="/images/login-banner.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[66%] w-full object-cover object-[78%_bottom] [mask-image:linear-gradient(to_bottom,transparent_0%,black_28%)]"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(10,20,62,0.78)_0%,_rgba(10,20,62,0.35)_50%,_transparent_80%)]"
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10">
+        <Brand light />
+      </div>
+
+      <div className="relative z-10 my-auto max-w-[390px] pb-16">
+        <h1 className="font-display mt-2 mb-4 text-[clamp(1.95rem,2.75vw,2.65rem)] leading-[1.18] font-semibold tracking-[-0.025em] text-white">
           Your next chapter
           <br />
-          starts with <em>you.</em>
+          starts with{' '}
+          <span className="relative inline-block">
+            <span className="bg-gradient-to-r from-[#53d2ff] to-[#6366f1] bg-clip-text text-transparent">
+              you.
+            </span>
+            <svg
+              className="mt-0.5 block h-2.5 w-full text-[#38bdf8]"
+              viewBox="0 0 110 12"
+              fill="none"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 8.5C32 3 74 2.5 107 6.5"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
         </h1>
-        <p>
-          A space to explore new ideas, build real skills, and become who you
-          want to be.
+        <p className="m-0 max-w-[340px] text-[0.94rem] leading-relaxed text-slate-200/90">
+          An AI-powered learning companion to help you learn better, achieve
+          more and grow continuously.
         </p>
-        <LearningArt />
-        <div className="sidebar-features">
-          <div>
-            <span>
-              <Icon name="spark" size={19} />
+
+        <ul className="m-0 mt-7 flex list-none flex-col gap-4 p-0">
+          <li className="flex items-center gap-3.5 text-sm font-medium text-slate-100">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-400/20 text-indigo-200 ring-1 ring-indigo-300/25 backdrop-blur-xs">
+              <BannerIcon name="chat" />
             </span>
-            <p>
-              <strong>Made for your journey</strong>
-              <small>From your first lesson to your next big leap.</small>
-            </p>
-          </div>
-          <div>
-            <span>
-              <Icon name="independent" size={19} />
+            <span>Ask. Learn. Understand.</span>
+          </li>
+          <li className="flex items-center gap-3.5 text-sm font-medium text-slate-100">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-indigo-400/20 text-indigo-200 ring-1 ring-indigo-300/25 backdrop-blur-xs">
+              <BannerIcon name="progress" />
             </span>
-            <p>
-              <strong>As unique as you are</strong>
-              <small>Your goals, your interests, your pace.</small>
-            </p>
-          </div>
-        </div>
+            <span>Track your progress</span>
+          </li>
+          <li className="flex items-center gap-3.5 text-sm font-medium text-slate-100">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-300/20 text-amber-200 ring-1 ring-amber-200/25 backdrop-blur-xs">
+              <BannerIcon name="trophy" />
+            </span>
+            <span>Achieve your goals</span>
+          </li>
+        </ul>
       </div>
-      <div className="sidebar-footer">
-        <span className="india-flag" />
+
+      <div className="relative z-10 flex items-center gap-2.5 text-xs text-slate-200/85">
+        <span className="inline-block h-2.5 w-3.5 rounded-[2px] bg-gradient-to-b from-[#d89762] via-[#fff] to-[#7eb69b]" />
         Thoughtfully built for learners in India
       </div>
     </aside>
   )
 }
-function Welcome({ session, onSignOut, busy, error }) {
-  return (
-    <section className="welcome">
-      <span className="welcome-check">
-        <Icon name="check" size={32} />
-      </span>
-      <span className="eyebrow">YOUR LEARNING JOURNEY</span>
-      <h2>
-        Good to have you here,
-        <br />
-        <em>{session.user.first_name}.</em>
-      </h2>
-      <p>Your account is ready. There’s a world of possibilities ahead.</p>
-      <div className="welcome-profile">
-        <span className="avatar">
-          {session.user.first_name.slice(0, 1).toUpperCase()}
-        </span>
-        <div>
-          <strong>
-            {session.user.first_name} {session.user.last_name}
-          </strong>
-          <span>
-            @{session.user.username} · {session.profile.learner_type_name}
-          </span>
-        </div>
-        <Icon name="check" size={18} />
-      </div>
-      <div className="summary-grid">
-        <div>
-          <span>Learning language</span>
-          <strong>{session.preferences?.language || 'No preference'}</strong>
-        </div>
-        <div>
-          <span>Time zone</span>
-          <strong>India · IST</strong>
-        </div>
-        <div>
-          <span>Your goals</span>
-          <strong>
-            {session.goals.length
-              ? session.goals.map((g) => g.name).join(', ')
-              : 'Room to explore'}
-          </strong>
-        </div>
-        <div>
-          <span>Your interests</span>
-          <strong>
-            {session.subjects.length
-              ? session.subjects
-                  .map((s) => `${s.name} (${s.interest_level}/5)`)
-                  .join(', ')
-              : 'Discover as you go'}
-          </strong>
-        </div>
-      </div>
-      <p className="email-status">
-        {session.user.is_email_verified
-          ? 'Email verified'
-          : 'Email verification is pending.'}
-      </p>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-      <button
-        className="secondary-button"
-        type="button"
-        disabled={busy}
-        onClick={onSignOut}
-      >
-        {busy ? 'Signing out...' : 'Sign out'}
-      </button>
-    </section>
-  )
-}
+
 export default function App() {
-  const [mode, setMode] = useState('register')
+  const [mode, setMode] = useState('login')
   const [step, setStep] = useState(0)
   const [account, setAccount] = useState(emptyAccount)
   const [type, setType] = useState('SCHOOL')
@@ -379,132 +328,165 @@ export default function App() {
       setBusy(false)
     }
   }
+  if (!checkingSession && session) {
+    return (
+      <LearningWorkspace
+        user={session.user}
+        session={session}
+        onSignOut={signOut}
+        busy={busy}
+        error={error}
+      />
+    )
+  }
   return (
-    <div className="auth-layout">
+    <div className="grid min-h-svh grid-cols-1 bg-canvas min-[800px]:grid-cols-[minmax(400px,48%)_1fr] lg:grid-cols-[minmax(480px,54%)_1fr] xl:grid-cols-[minmax(540px,56%)_1fr]">
       <Sidebar />
-      <main className="main-panel">
-        <header className="main-header">
-          <span className="mobile-brand">
-            <Brand />
-          </span>
-          <span className="header-prompt">
-            {session
-              ? 'A fresh start. Every day.'
-              : mode === 'register'
-                ? 'Already part of the journey?'
-                : 'New to the journey?'}
-            {!session && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={() =>
-                  switchMode(mode === 'register' ? 'login' : 'register')
-                }
-              >
-                {mode === 'register' ? 'Sign in' : 'Create an account'}
-              </button>
-            )}
-          </span>
+      <main className="flex min-w-0 flex-col bg-[radial-gradient(ellipse_at_top,_rgba(54,89,184,0.05),_transparent_60%)]">
+        <header className="flex items-center justify-between border-b border-slate-200/80 bg-white px-5 py-3.5 min-[800px]:hidden">
+          <Brand />
         </header>
-        <div className="main-content">
+        <div className="flex flex-1 flex-col items-center justify-center px-4 py-6 sm:px-8 min-[800px]:px-12 min-[800px]:py-10">
           {checkingSession ? (
-            <div className="loading-state" role="status">
-              <span className="spinner" />
+            <div
+              className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 text-sm font-medium text-slate-600 shadow-xs"
+              role="status"
+            >
+              <span className="inline-block size-4 animate-spin rounded-full border-2 border-brand border-r-transparent" />
               Getting your space ready...
             </div>
-          ) : session ? (
-            <Welcome
-              session={session}
-              onSignOut={signOut}
-              busy={busy}
-              error={error}
-            />
           ) : (
             <div
-              className={`form-container ${mode === 'login' ? 'login-container' : ''}`}
+              className={`w-full rounded-2xl border border-slate-200/85 bg-white p-7 shadow-[0_14px_40px_-14px_rgba(15,23,42,0.09)] sm:p-9 ${
+                mode === 'login' ? 'max-w-[490px]' : 'max-w-[640px]'
+              }`}
             >
-              <div className="auth-tabs" aria-label="Account access">
-                <button
-                  type="button"
-                  aria-current={mode === 'register' ? 'page' : undefined}
-                  className={mode === 'register' ? 'active' : ''}
-                  onClick={() => switchMode('register')}
-                >
-                  Create account
-                </button>
+              <div
+                className="mb-7 grid grid-cols-2 rounded-xl border border-slate-200/70 bg-slate-100/90 p-1"
+                aria-label="Account access"
+              >
                 <button
                   type="button"
                   aria-current={mode === 'login' ? 'page' : undefined}
-                  className={mode === 'login' ? 'active' : ''}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                    mode === 'login'
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
                   onClick={() => switchMode('login')}
                 >
                   Sign in
                 </button>
+                <button
+                  type="button"
+                  aria-current={mode === 'register' ? 'page' : undefined}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                    mode === 'register'
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                  onClick={() => switchMode('register')}
+                >
+                  Create account
+                </button>
               </div>
               {mode === 'register' && (
-                <nav className="stepper" aria-label="Registration progress">
-                  <ol>
-                    {steps.map((label, index) => (
-                      <li
-                        key={label}
-                        className={
-                          index === step
-                            ? 'current'
-                            : index < step
-                              ? 'complete'
-                              : ''
-                        }
-                        aria-current={index === step ? 'step' : undefined}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => goBack(index)}
-                          disabled={index >= step || busy}
-                          aria-label={`${label}${index < step ? ', completed. Edit this step' : ''}`}
+                <nav className="mb-7" aria-label="Registration progress">
+                  <ol className="m-0 flex list-none items-center justify-between gap-2 p-0">
+                    {steps.map((label, index) => {
+                      const isCurrent = index === step
+                      const isComplete = index < step
+                      return (
+                        <li
+                          key={label}
+                          className="flex flex-1 items-center last:flex-none"
+                          aria-current={isCurrent ? 'step' : undefined}
                         >
-                          <span className="step-number">
-                            {index < step ? (
-                              <Icon name="check" size={15} />
-                            ) : (
-                              index + 1
-                            )}
-                          </span>
-                          <span>{label}</span>
-                        </button>
-                      </li>
-                    ))}
+                          <button
+                            type="button"
+                            onClick={() => goBack(index)}
+                            disabled={index >= step || busy}
+                            className={`flex items-center gap-2 text-left text-xs font-medium transition-colors sm:text-[13px] ${
+                              isCurrent
+                                ? 'font-semibold text-brand-deep'
+                                : isComplete
+                                  ? 'text-emerald-700 hover:text-emerald-800'
+                                  : 'text-slate-400'
+                            }`}
+                            aria-label={`${label}${isComplete ? ', completed. Edit this step' : ''}`}
+                          >
+                            <span
+                              className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-all ${
+                                isCurrent
+                                  ? 'border-brand-deep bg-brand-deep text-white ring-4 ring-indigo-100'
+                                  : isComplete
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-slate-200 bg-slate-50 text-slate-500'
+                              }`}
+                            >
+                              {isComplete ? (
+                                <Icon name="check" size={14} />
+                              ) : (
+                                index + 1
+                              )}
+                            </span>
+                            <span className="hidden whitespace-nowrap sm:inline">
+                              {label}
+                            </span>
+                          </button>
+                          {index < steps.length - 1 && (
+                            <span
+                              aria-hidden="true"
+                              className={`mx-2 h-0.5 flex-1 rounded-full transition-colors sm:mx-3 ${
+                                isComplete ? 'bg-emerald-300' : 'bg-slate-200'
+                              }`}
+                            />
+                          )}
+                        </li>
+                      )
+                    })}
                   </ol>
                 </nav>
               )}
-              <div className="form-heading">
-                <span className="eyebrow">
+              <div className="mb-6">
+                <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-brand uppercase">
                   {mode === 'register'
                     ? `STEP ${step + 1} OF 3 · ${steps[step].toUpperCase()}`
                     : 'WELCOME BACK'}
                 </span>
-                <h2 ref={heading} tabIndex={-1}>
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  className="font-display mt-2.5 mb-1.5 text-[clamp(1.4rem,2vw,1.8rem)] leading-tight font-semibold tracking-tight text-slate-900 focus:outline-none"
+                >
                   {mode === 'register'
                     ? copy[step][0]
                     : 'Your next chapter awaits.'}
                 </h2>
-                <p>
+                <p className="m-0 text-sm leading-relaxed text-slate-500">
                   {mode === 'register'
                     ? copy[step][1]
                     : 'Pick up where you left off. Sign in to your learning space.'}
                 </p>
               </div>
               {error && (
-                <div className="alert" role="alert">
+                <div
+                  className="mb-5 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-sm leading-relaxed text-rose-700"
+                  role="alert"
+                >
                   {error}
                 </div>
               )}
               {mode === 'register' && optionsError && (
-                <div className="alert" role="alert">
+                <div
+                  className="mb-5 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-sm leading-relaxed text-rose-700"
+                  role="alert"
+                >
                   We couldn’t load the learning options. Check that the API is
                   running.{' '}
                   <button
                     type="button"
-                    className="text-button"
+                    className={textButtonClass}
                     onClick={() => setRetry((v) => v + 1)}
                   >
                     Try again
@@ -512,7 +494,10 @@ export default function App() {
                 </div>
               )}
               <form onSubmit={submit}>
-                <fieldset className="form-fields" disabled={busy}>
+                <fieldset
+                  className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+                  disabled={busy}
+                >
                   {mode === 'register' ? (
                     step === 0 ? (
                       <AccountStep
@@ -539,7 +524,9 @@ export default function App() {
                         />
                       )
                     ) : (
-                      <p role="status">Loading your learning options...</p>
+                      <p className="text-sm text-slate-500" role="status">
+                        Loading your learning options...
+                      </p>
                     )
                   ) : (
                     <>
@@ -572,9 +559,10 @@ export default function App() {
                           }))
                         }
                       />
-                      <label className="remember-me">
+                      <label className="flex cursor-pointer items-center gap-2.5 pt-0.5 text-sm text-slate-600">
                         <input
                           type="checkbox"
+                          className="size-4 rounded border-slate-300"
                           checked={login.remember}
                           onChange={(e) =>
                             setLogin((prev) => ({
@@ -588,11 +576,11 @@ export default function App() {
                     </>
                   )}
                 </fieldset>
-                <div className="form-actions">
+                <div className="mt-7 flex gap-3">
                   {mode === 'register' && step > 0 && (
                     <button
                       type="button"
-                      className="secondary-button"
+                      className={secondaryButtonClass}
                       disabled={busy}
                       onClick={() => goBack(step - 1)}
                     >
@@ -600,7 +588,7 @@ export default function App() {
                     </button>
                   )}
                   <button
-                    className="primary-button"
+                    className={primaryButtonClass}
                     type="submit"
                     disabled={
                       busy || (mode === 'register' && step > 0 && !options)
@@ -608,7 +596,7 @@ export default function App() {
                   >
                     {busy ? (
                       <>
-                        <span className="spinner" />
+                        <span className="inline-block size-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
                         {mode === 'register'
                           ? 'Creating your account...'
                           : 'Signing in...'}
@@ -623,8 +611,10 @@ export default function App() {
                   </button>
                 </div>
                 {mode === 'register' && (
-                  <div className="form-reassurance">
-                    <Icon name="shield" size={16} />
+                  <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
+                    <span className="text-emerald-600">
+                      <Icon name="shield" size={15} />
+                    </span>
                     <span>
                       {step === 2
                         ? 'Your preferences are saved securely with your account.'
@@ -636,7 +626,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <footer className="main-footer">
+        <footer className="flex flex-col items-center justify-between gap-2 px-6 py-5 text-xs text-slate-400 sm:flex-row min-[800px]:px-12">
           <span>© {new Date().getFullYear()} AI Learning Platform</span>
           <span>Keep your curiosity alive.</span>
         </footer>

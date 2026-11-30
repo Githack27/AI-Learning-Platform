@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api.js'
-import { Field, Icon, SelectField } from './Field.jsx'
+import { api } from '../../lib/api.js'
+import { Field, Icon, SelectField } from '../ui/Field.jsx'
+import {
+  errorClass,
+  hintClass,
+  inputBaseClass,
+  inputErrorClass,
+  inputNormalClass,
+  labelClass,
+  optionalBadgeClass,
+  textButtonClass,
+} from '../ui/styles.js'
 
 const descriptions = {
   SCHOOL: 'Build strong foundations',
@@ -64,11 +74,15 @@ function InstitutionField({ details, change, type, error }) {
         autoComplete="organization"
       />
       {results.options.length > 0 && !details.institution_id && (
-        <div className="institution-results" aria-label="Matching institutions">
+        <div
+          className="mt-1.5 grid max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/5"
+          aria-label="Matching institutions"
+        >
           {results.options.map((item) => (
             <button
               type="button"
               key={item.id}
+              className="rounded-lg px-3 py-2 text-left text-sm text-slate-800 transition-colors hover:bg-indigo-50 hover:text-brand-deep"
               onClick={() =>
                 change({ institution_name: item.name, institution_id: item.id })
               }
@@ -90,7 +104,6 @@ export default function LearnerStep({
   change,
   errors,
 }) {
-  const [filter, setFilter] = useState('')
   const degreeKey =
     type === 'GRADUATE' ? 'highest_degree_type_id' : 'degree_type_id'
   const degree = details[degreeKey]
@@ -123,43 +136,69 @@ export default function LearnerStep({
   })
   return (
     <>
-      <fieldset className="category-fieldset">
-        <legend>Which best describes you?</legend>
-        <div className="learner-types">
-          {options.learner_types.map((item) => (
-            <label
-              key={item.id}
-              className={`learner-card ${type === item.code ? 'selected' : ''}`}
-            >
-              <input
-                type="radio"
-                name="learner_type"
-                value={item.code}
-                checked={type === item.code}
-                onChange={() => {
-                  setType(item.code)
-                  setFilter('')
-                }}
-              />
-              <span className="learner-icon">
-                <Icon name={icons[item.code]} />
-              </span>
-              <span>
-                <strong>{item.name}</strong>
-                <small>{descriptions[item.code]}</small>
-              </span>
-              <span className="radio-indicator">
-                {type === item.code && <Icon name="check" size={12} />}
-              </span>
-            </label>
-          ))}
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className={`${labelClass} mb-3`}>Which best describes you?</legend>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {options.learner_types.map((item, idx) => {
+            const selected = type === item.code
+            const isLast = idx === options.learner_types.length - 1
+            return (
+              <label
+                key={item.id}
+                className={`group relative flex min-h-[76px] cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition-all has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-brand/15 ${
+                  isLast ? 'sm:col-span-2' : ''
+                } ${
+                  selected
+                    ? 'border-brand bg-indigo-50/50 shadow-2xs ring-1 ring-brand/20'
+                    : 'border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="learner_type"
+                  className="pointer-events-none absolute size-px opacity-0"
+                  value={item.code}
+                  checked={selected}
+                  onChange={() => {
+                    setType(item.code)
+                  }}
+                />
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors ${
+                    selected
+                      ? 'bg-brand text-white shadow-2xs'
+                      : 'bg-slate-100 text-slate-600 group-hover:bg-slate-200/70'
+                  }`}
+                >
+                  <Icon name={icons[item.code]} size={19} />
+                </span>
+                <span className="min-w-0">
+                  <strong className="block text-sm font-semibold text-slate-800">
+                    {item.name}
+                  </strong>
+                  <small className="mt-0.5 block text-xs leading-snug text-slate-500">
+                    {descriptions[item.code]}
+                  </small>
+                </span>
+                <span
+                  className={`ml-auto grid size-4.5 shrink-0 place-items-center rounded-full border transition-colors ${
+                    selected
+                      ? 'border-brand bg-brand text-white'
+                      : 'border-slate-300 bg-white'
+                  }`}
+                >
+                  {selected && <Icon name="check" size={11} />}
+                </span>
+              </label>
+            )
+          })}
         </div>
       </fieldset>
       {errors['profile.learner_type_code'] && (
-        <p className="field-error">{errors['profile.learner_type_code']}</p>
+        <p className={errorClass}>{errors['profile.learner_type_code']}</p>
       )}
-      <div className="profile-details">
-        <div className="section-label">
+      <div className="grid gap-4 pt-1">
+        <div className="border-b border-slate-200/80 pb-2.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
           {type === 'INDEPENDENT'
             ? 'A little about your learning'
             : type === 'PROFESSIONAL'
@@ -170,6 +209,8 @@ export default function LearnerStep({
           <>
             <SelectField
               label="Board of education"
+              allowSearch
+              searchPlaceholder="Search board name or abbreviation…"
               required
               options={options.education_boards.map((b) => ({
                 ...b,
@@ -191,7 +232,7 @@ export default function LearnerStep({
               change={change}
               error={errors['profile.details.institution_id']}
             />
-            <div className="form-grid">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="Academic start year"
                 optional
@@ -223,27 +264,18 @@ export default function LearnerStep({
                   [degreeKey]: numberOrNull(e.target.value),
                   field_of_study_id: null,
                 })
-                setFilter('')
               }}
             />
             {degree && (
               <>
-                <Field
-                  label="Find your course"
-                  type="search"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  placeholder="Search courses, e.g. computer science"
-                />
                 <SelectField
                   label="Course / field of study"
+                  allowSearch
+                  searchPlaceholder="Search courses, e.g. computer science"
+                  hint="Can't find your course? Choose the Other option for your degree level."
                   required
                   disabled={courses.loading || !!courses.error}
-                  options={courses.options.filter(
-                    (c) =>
-                      c.id === details.field_of_study_id ||
-                      c.name.toLowerCase().includes(filter.toLowerCase()),
-                  )}
+                  options={courses.options}
                   placeholder={
                     courses.loading
                       ? 'Loading courses...'
@@ -252,10 +284,10 @@ export default function LearnerStep({
                   {...field('field_of_study_id', true)}
                 />
                 {courses.error && (
-                  <p className="inline-error">
+                  <p className="text-xs font-medium text-rose-600">
                     {courses.error}{' '}
                     <button
-                      className="text-button"
+                      className={textButtonClass}
                       type="button"
                       onClick={courses.retry}
                     >
@@ -263,17 +295,6 @@ export default function LearnerStep({
                     </button>
                   </p>
                 )}
-                {!courses.loading &&
-                  !courses.error &&
-                  filter &&
-                  !courses.options.some((c) =>
-                    c.name.toLowerCase().includes(filter.toLowerCase()),
-                  ) && (
-                    <p className="field-hint">
-                      No matching courses. Clear the search and select the
-                      “Other” option for your degree level.
-                    </p>
-                  )}
               </>
             )}
             <InstitutionField
@@ -293,7 +314,7 @@ export default function LearnerStep({
                   placeholder="e.g. 2"
                   {...field('current_year', true)}
                 />
-                <div className="form-grid">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Start year" optional {...year('start_year')} />
                   <Field
                     label="Expected graduation year"
@@ -317,6 +338,7 @@ export default function LearnerStep({
           <>
             <SelectField
               label="Industry"
+              allowSearch
               optional
               options={options.industries}
               placeholder="Select your industry"
@@ -328,9 +350,10 @@ export default function LearnerStep({
                 })
               }
             />
-            <div className="form-grid">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <SelectField
                 label="Job role"
+                allowSearch
                 optional
                 disabled={
                   !details.industry_id || roles.loading || !!roles.error
@@ -350,10 +373,10 @@ export default function LearnerStep({
               />
             </div>
             {roles.error && (
-              <p className="inline-error">
+              <p className="text-xs font-medium text-rose-600">
                 {roles.error}{' '}
                 <button
-                  className="text-button"
+                  className={textButtonClass}
                   type="button"
                   onClick={roles.retry}
                 >
@@ -380,26 +403,31 @@ export default function LearnerStep({
           </>
         )}
         {type === 'INDEPENDENT' && (
-          <div className="field">
-            <label htmlFor="learning-purpose">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label className={labelClass} htmlFor="learning-purpose">
               What would you like to learn?
-              <span className="optional">Optional</span>
+              <span className={optionalBadgeClass}>Optional</span>
             </label>
             <textarea
               id="learning-purpose"
               name="learning_purpose"
               rows={4}
               maxLength={300}
+              className={`${inputBaseClass} h-auto min-h-[108px] resize-y py-3 leading-relaxed ${
+                errors['profile.details.learning_purpose']
+                  ? inputErrorClass
+                  : inputNormalClass
+              }`}
               placeholder="Tell us what you're curious about, or what you'd like to achieve."
               value={details.learning_purpose || ''}
               onChange={(e) => change({ learning_purpose: e.target.value })}
               aria-invalid={!!errors['profile.details.learning_purpose']}
             />
-            <span className="field-hint">
+            <span className={hintClass}>
               {(details.learning_purpose || '').length}/300 characters
             </span>
             {errors['profile.details.learning_purpose'] && (
-              <span className="field-error">
+              <span className={errorClass}>
                 {errors['profile.details.learning_purpose']}
               </span>
             )}

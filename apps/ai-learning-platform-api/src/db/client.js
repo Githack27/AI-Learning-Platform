@@ -1,6 +1,8 @@
 import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import * as schema from './schema.js'
+import * as knowledgeSchema from './knowledge-schema.js'
+import * as assistantSchema from './assistant-schema.js'
 
 export function connectDatabase(url = process.env.DATABASE_URL, options = {}) {
   if (!url)
@@ -16,5 +18,10 @@ export function connectDatabase(url = process.env.DATABASE_URL, options = {}) {
     connect_timeout: 10,
     ...options,
   })
-  return { db: drizzle(client, { schema }), client }
+  return {
+    db: drizzle(client, {
+      schema: { ...schema, ...knowledgeSchema, ...assistantSchema },
+    }),
+    client,
+  }
 }

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import App from './App.jsx'
-import { api } from './api.js'
+import App from '../App.jsx'
+import { api } from '../lib/api.js'
 
-vi.mock('./api.js', () => ({ api: vi.fn() }))
+vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
 const options = {
   learner_types: [
     { id: 1, code: 'SCHOOL', name: 'School student' },
@@ -59,6 +59,10 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 async function accountStep(user, confirm = 'a memorable learning passphrase') {
+  const registerTab = await screen.findByRole('button', {
+    name: 'Create account',
+  })
+  await user.click(registerTab)
   await screen.findByLabelText('First name')
   await user.type(screen.getByLabelText('First name'), 'Ananya')
   await user.type(screen.getByLabelText('Username'), 'ananya')
@@ -69,6 +73,12 @@ async function accountStep(user, confirm = 'a memorable learning passphrase') {
   )
   await user.type(screen.getByLabelText('Confirm password'), confirm)
   await user.click(screen.getByRole('button', { name: 'Continue' }))
+}
+async function selectOption(user, label, option) {
+  const trigger = screen.getByRole('combobox', { name: label })
+  await waitFor(() => expect(trigger.disabled).toBe(false))
+  await user.click(trigger)
+  await user.click(await screen.findByRole('option', { name: option }))
 }
 test('three-step registration preserves details on back, saves interests and excludes confirm password', async () => {
   const user = userEvent.setup()
@@ -86,10 +96,12 @@ test('three-step registration preserves details on back, saves interests and exc
     'Explore mathematics',
   )
   await user.click(screen.getByRole('button', { name: 'Continue' }))
-  await user.selectOptions(screen.getByLabelText(/Preferred language/), '2')
-  await user.selectOptions(screen.getByLabelText('Date format'), 'YYYY-MM-DD')
-  await user.click(screen.getByLabelText('Skill development'))
-  await user.click(screen.getByRole('button', { name: 'Mathematics' }))
+  await selectOption(user, /Preferred language/, 'Tamil')
+  await selectOption(user, 'Date format', /Year first/)
+  await selectOption(user, /Learning goals/, 'Skill development')
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+  await selectOption(user, /Subjects and interests/, 'Mathematics')
+  await user.click(screen.getByRole('button', { name: 'Done' }))
   // Use the accessible range control to set a deliberate interest value.
   const range = screen.getByRole('slider', { name: 'Mathematics' })
   await user.click(range)
@@ -97,7 +109,18 @@ test('three-step registration preserves details on back, saves interests and exc
     path === '/auth/me' ? session : { user: session.user },
   )
   await user.click(screen.getByRole('button', { name: 'Create my account' }))
-  await screen.findByText('Good to have you here,', { exact: false })
+  await screen.findByRole('region', { name: 'Section 1' })
+  expect(screen.getByRole('region', { name: 'Section 2' })).toBeTruthy()
+  expect(
+    screen.getByRole('separator', { name: 'Resize sections' }),
+  ).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: /Personal Assistant/ }),
+  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Pages' })).toBeTruthy()
+  expect(
+    screen.getByRole('heading', { name: 'Good morning Ananya Rao' }),
+  ).toBeTruthy()
   const [, request] = api.mock.calls.find(([path]) => path === '/auth/register')
   expect(request.body.profile).toEqual({
     learner_type_code: 'INDEPENDENT',
@@ -121,24 +144,31 @@ test('changing degree clears a stale course and shows only courses from the new 
   render(<App />)
   await accountStep(user)
   await user.click(screen.getByRole('radio', { name: /College student/ }))
-  await user.selectOptions(screen.getByLabelText('Degree level'), '1')
-  await screen.findByRole('option', { name: 'B.Sc. — Mathematics' })
-  await user.selectOptions(
-    screen.getByLabelText('Course / field of study'),
-    '10',
+  await selectOption(user, 'Degree level', 'Undergraduate degree')
+  await selectOption(user, 'Course / field of study', 'B.Sc. — Mathematics')
+  await selectOption(user, 'Degree level', 'Postgraduate degree')
+  await user.click(
+    screen.getByRole('combobox', { name: 'Course / field of study' }),
   )
-  await user.selectOptions(screen.getByLabelText('Degree level'), '2')
   await screen.findByRole('option', { name: 'M.Sc. — Mathematics' })
   expect(
     screen.queryByRole('option', { name: 'B.Sc. — Mathematics' }),
   ).toBeNull()
-  expect(screen.getByLabelText('Course / field of study').value).toBe('')
+  expect(
+    screen.getByRole('combobox', { name: 'Course / field of study' })
+      .textContent,
+  ).toBe('Select your course')
 })
-test('sign-in reports a credential error, accepts remember-me, and signs out', async () => {
+test('sign-in is the default first tab, reports credential errors, accepts remember-me, and signs out', async () => {
   const user = userEvent.setup()
   render(<App />)
-  await screen.findByLabelText('First name')
-  await user.click(screen.getAllByRole('button', { name: 'Sign in' })[0])
+  await screen.findByLabelText('Email or username')
+  expect(screen.queryByText(/New to the journey\?/)).toBeNull()
+  expect(screen.queryByText(/Already part of the journey\?/)).toBeNull()
+  const tabButtons = Array.from(
+    document.querySelectorAll('[aria-label="Account access"] button'),
+  ).map((b) => b.textContent)
+  expect(tabButtons).toEqual(['Sign in', 'Create account'])
   await user.type(screen.getByLabelText('Email or username'), 'ananya')
   await user.type(
     screen.getByLabelText('Password'),
@@ -155,7 +185,15 @@ test('sign-in reports a credential error, accepts remember-me, and signs out', a
   await user.click(screen.getByLabelText('Keep me signed in for 30 days'))
   api.mockImplementation(async (path) => (path === '/auth/me' ? session : {}))
   await user.click(screen.getAllByRole('button', { name: 'Sign in' }).at(-1))
-  await screen.findByText('Good to have you here,', { exact: false })
+  await screen.findByRole('region', { name: 'Section 1' })
+  expect(screen.getByRole('region', { name: 'Section 2' })).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: /Personal Assistant/ }),
+  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Pages' })).toBeTruthy()
+  expect(
+    screen.getByRole('heading', { name: 'Good morning Ananya Rao' }),
+  ).toBeTruthy()
   expect(
     api.mock.calls.filter(([path]) => path === '/auth/login').at(-1)[1].body
       .remember,

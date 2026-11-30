@@ -7,6 +7,37 @@ model_list:
     litellm_params:
       model: os.environ/OLLAMA_EMBEDDING_MODEL
       api_base: os.environ/OLLAMA_BASE_URL
+  - model_name: 'openai/*'
+    litellm_params:
+      model: 'openai/*'
+  - model_name: 'anthropic/*'
+    litellm_params:
+      model: 'anthropic/*'
+  - model_name: 'gemini/*'
+    litellm_params:
+      model: 'gemini/*'
+  - model_name: 'openrouter/*'
+    litellm_params:
+      model: 'openrouter/*'
+  - model_name: 'groq/*'
+    litellm_params:
+      model: 'groq/*'
+  - model_name: 'mistral/*'
+    litellm_params:
+      model: 'mistral/*'
+  - model_name: 'deepseek/*'
+    litellm_params:
+      model: 'deepseek/*'
+  - model_name: 'nvidia_nim/*'
+    litellm_params:
+      model: 'nvidia_nim/*'
+  - model_name: 'xai/*'
+    litellm_params:
+      model: 'xai/*'
+  - model_name: 'ollama_chat/*'
+    litellm_params:
+      model: 'ollama_chat/*'
+      api_base: os.environ/OLLAMA_BASE_URL
 
 router_settings:
   routing_strategy: simple-shuffle
@@ -18,11 +49,13 @@ router_settings:
 
 litellm_settings:
   drop_params: true
+  turn_off_message_logging: true
   # Enable response caching deliberately per use case, rather than caching every prompt.
   cache: false
 
 general_settings:
   trusted_proxy_ranges: []
+  store_prompts_in_spend_logs: false
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
   database_connection_pool_limit: 5

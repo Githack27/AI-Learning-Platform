@@ -5,6 +5,9 @@ import { sql } from 'drizzle-orm'
 import { registerAuthRoutes } from './auth.js'
 import { registerLookupRoutes } from './lookups.js'
 import { fail } from './validation.js'
+import { allowedAppOrigins } from './origins.js'
+import { registerKnowledgeRoutes } from './knowledge/routes.js'
+import { registerAssistantRoutes } from './assistant/routes.js'
 
 export function buildApp({
   db,
@@ -16,8 +19,11 @@ export function buildApp({
   rateLimitRedis,
   rateLimitNamespace = 'alp:ratelimit:',
   authLimit,
+  assistantFetcher,
+  knowledgeQueueFactory,
   ...options
 } = {}) {
+  const permittedOrigins = allowedAppOrigins(appOrigin)
   const app = Fastify({ bodyLimit: 32768, ...options })
   app.register(cookie)
   app.register(rateLimit, {
@@ -34,7 +40,10 @@ export function buildApp({
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
       if (request.headers['x-csrf-protection'] !== '1')
         fail('A same-origin request is required.', 403)
-      if (request.headers.origin && request.headers.origin !== appOrigin)
+      if (
+        request.headers.origin &&
+        !permittedOrigins.has(request.headers.origin)
+      )
         fail('This origin is not allowed.', 403)
       if (request.headers['sec-fetch-site'] === 'cross-site')
         fail('Cross-site requests are not allowed.', 403)
@@ -43,6 +52,8 @@ export function buildApp({
   app.setErrorHandler((error, request, reply) => {
     const dbError = error.cause || error
     if (dbError.code === '23505') {
+      if (!dbError.constraint_name?.startsWith('users_'))
+        return reply.code(409).send({ message: 'This record already exists.' })
       const field = dbError.constraint_name?.includes('username')
         ? 'account.username'
         : 'account.email'
@@ -55,7 +66,7 @@ export function buildApp({
     if (status >= 500) request.log.error({ err: error }, 'Request failed')
     reply.code(status).send({
       message:
-        status >= 500 && status !== 503
+        status >= 500 && status !== 503 && error.safeToExpose !== true
           ? 'Something went wrong. Please try again.'
           : error.message,
       ...(error.fields ? { fields: error.fields } : {}),
@@ -78,6 +89,13 @@ export function buildApp({
     app.register(async (routes) => {
       registerLookupRoutes(routes, db)
       registerAuthRoutes(routes, db, { production: secureCookies, authLimit })
+      registerKnowledgeRoutes(routes, db, {
+        queueFactory: knowledgeQueueFactory,
+      })
+      registerAssistantRoutes(routes, db, {
+        redis: rateLimitRedis,
+        fetcher: assistantFetcher,
+      })
     })
   }
 

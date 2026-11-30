@@ -1,58 +1,59 @@
 import { useId, useState } from 'react'
+import SelectDropdown from './SelectDropdown.jsx'
+import {
+  errorClass,
+  hintClass,
+  inputBaseClass,
+  inputErrorClass,
+  inputNormalClass,
+  labelClass,
+  optionalBadgeClass,
+} from './styles.js'
 
-export function Field({ label, optional, error, hint, children, ...props }) {
+export function Field({ label, optional, error, hint, ...props }) {
   const id = useId()
   return (
-    <div className={`field ${error ? 'has-error' : ''}`}>
-      <label htmlFor={id}>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label className={labelClass} htmlFor={id}>
         {label}
-        {optional && <span className="optional">Optional</span>}
+        {optional && <span className={optionalBadgeClass}>Optional</span>}
       </label>
-      {children ? (
-        <select
-          id={id}
-          aria-invalid={!!error}
-          aria-describedby={error || hint ? `${id}-hint` : undefined}
-          {...props}
-        >
-          {children}
-        </select>
-      ) : (
-        <input
-          id={id}
-          aria-invalid={!!error}
-          aria-describedby={error || hint ? `${id}-hint` : undefined}
-          {...props}
-        />
-      )}
+      <input
+        id={id}
+        className={`${inputBaseClass} ${error ? inputErrorClass : inputNormalClass}`}
+        aria-invalid={!!error}
+        aria-describedby={error || hint ? `${id}-hint` : undefined}
+        {...props}
+      />
       {(error || hint) && (
-        <span
-          id={`${id}-hint`}
-          className={error ? 'field-error' : 'field-hint'}
-        >
+        <span id={`${id}-hint`} className={error ? errorClass : hintClass}>
           {error || hint}
         </span>
       )}
     </div>
   )
 }
+
 export function PasswordField({ label = 'Password', error, hint, ...props }) {
   const [visible, setVisible] = useState(false)
   const id = useId()
   return (
-    <div className={`field ${error ? 'has-error' : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      <div className="password-input">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label className={labelClass} htmlFor={id}>
+        {label}
+      </label>
+      <div className="relative">
         <input
           id={id}
           type={visible ? 'text' : 'password'}
+          className={`${inputBaseClass} pr-16 ${error ? inputErrorClass : inputNormalClass}`}
           aria-invalid={!!error}
           aria-describedby={error || hint ? `${id}-hint` : undefined}
           {...props}
         />
         <button
           type="button"
-          className="password-toggle"
+          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
           onClick={() => setVisible(!visible)}
           aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
         >
@@ -60,32 +61,31 @@ export function PasswordField({ label = 'Password', error, hint, ...props }) {
         </button>
       </div>
       {(error || hint) && (
-        <span
-          id={`${id}-hint`}
-          className={error ? 'field-error' : 'field-hint'}
-        >
+        <span id={`${id}-hint`} className={error ? errorClass : hintClass}>
           {error || hint}
         </span>
       )}
     </div>
   )
 }
+
 export function SelectField({
   options = [],
   placeholder = 'Select an option',
   ...props
 }) {
   return (
-    <Field {...props}>
-      <option value="">{placeholder}</option>
-      {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.label || option.name}
-        </option>
-      ))}
-    </Field>
+    <SelectDropdown
+      {...props}
+      options={options}
+      placeholder={placeholder}
+      onChange={(value) =>
+        props.onChange?.({ target: { value: value ?? '', name: props.name } })
+      }
+    />
   )
 }
+
 export function Icon({ name, size = 22, ...props }) {
   const paths = {
     school: (

@@ -10,9 +10,10 @@ const serviceNames = new Set([
   'postgres',
   'redis',
   'migrate',
+  'database-init',
   'api',
+  'knowledge-worker',
   'webapp',
-  'litellm-db',
   'litellm',
   'ollama',
   'etcd',
@@ -28,6 +29,8 @@ const generatedKeys = new Set([
   'LITELLM_MASTER_KEY',
   'LITELLM_SALT_KEY',
   'LITELLM_UI_PASSWORD',
+  'KNOWLEDGE_INTERNAL_TOKEN',
+  'AI_CREDENTIALS_KEY',
 ])
 
 const hostPortKeys = [
@@ -35,7 +38,6 @@ const hostPortKeys = [
   'API_PORT',
   'PYTHON_PORT',
   'APP_DB_PORT',
-  'LITELLM_DB_PORT',
   'REDIS_PORT',
   'LITELLM_PORT',
   'OLLAMA_PORT',
@@ -71,6 +73,7 @@ export function validateHostPorts(environment) {
 export function cleanupCandidates(containers) {
   const jobs = new Set([
     'migrate',
+    'database-init',
     'milvus-volume-init',
     'api-test',
     'webapp-test',

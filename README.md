@@ -43,7 +43,7 @@ switch an already-running full stack to core, use `npm run down` first.
 | `npm run check`                      | Validate base, development, GPU, compatibility, and test configurations.        |
 | `npm test`                           | Run root, frontend, API, and Python tests; clean up test artifacts.             |
 | `npm run db:setup`                   | Migrate, seed, and attempt the Indian education-board sync.                     |
-| `npm run db:sync-boards`             | Explicit Wikidata refresh.                                                      |
+| `npm run db:sync-boards`             | Reload the reviewed Indian education board catalog.                                                      |
 | `npm run models:pull -- llama3.2:3b` | Download a model into Ollama's persistent volume.                               |
 
 Use `npm run dev -- --gpu` or `npm start -- --gpu` with a working NVIDIA Docker
@@ -56,29 +56,36 @@ host port; the older `--debug` flag remains a compatibility alias.
 All host bindings use `127.0.0.1` and the **38000–39999** range. Internal service
 ports and Docker DNS addresses remain unchanged.
 
-| Container       | Host port     | Container port |
-| --------------- | ------------- | -------------- |
-| `ed-webapp`     | 38000         | 8080           |
-| `ed-api`        | 38001         | 3000           |
-| `ed-python`     | 38002         | 8000           |
-| `ed-postgres`   | 38432         | 5432           |
-| `ed-litellm-db` | 38433         | 5432           |
-| `ed-redis`      | 38379         | 6379           |
-| `ed-litellm`    | 38400         | 4000           |
-| `ed-ollama`     | 38434         | 11434          |
-| `ed-milvus`     | 39530 / 39091 | 19530 / 9091   |
-| `ed-etcd`       | 38279         | 2379           |
-| `ed-minio`      | 38900 / 38901 | 9000 / 9001    |
+| Container     | Host port     | Container port |
+| ------------- | ------------- | -------------- |
+| `ed-webapp`   | 38000         | 8080           |
+| `ed-api`      | 38001         | 3000           |
+| `ed-python`   | 38002         | 8000           |
+| `ed-postgres` | 38432         | 5432           |
+| `ed-redis`    | 38379         | 6379           |
+| `ed-litellm`  | 38400         | 4000           |
+| `ed-ollama`   | 38434         | 11434          |
+| `ed-milvus`   | 39530 / 39091 | 19530 / 9091   |
+| `ed-etcd`     | 38279         | 2379           |
+| `ed-minio`    | 38900 / 38901 | 9000 / 9001    |
+
+`ed-postgres` hosts two separate databases: `ai_learning_platform` for the app and
+`litellm` for the gateway. Both use `127.0.0.1:38432` (inside Docker, `postgres:5432`).
+Select the database name and matching user in your database client. LiteLLM uses
+the `litellm` role and `LITELLM_DB_PASSWORD`; it cannot connect to the app database.
+There is no separate LiteLLM PostgreSQL container or host port.
 
 The root `.env` configures host ports, credentials, image overrides, and resource
 limits. Root commands reject duplicate host ports or ports outside the requested
-range. Keep `APP_ORIGIN` aligned with the web host URL. Local HTTP uses
+range. Keep `APP_ORIGIN` aligned with the web host URL. When it is loopback,
+`localhost`, `127.0.0.1` and `[::1]` are accepted on the same protocol and port.
+Other domains and ports are not added automatically. Local HTTP uses
 `COOKIE_SECURE=false`; an HTTPS deployment should use `COOKIE_SECURE=true` and its
 actual HTTPS origin. Explicit IPv4 URLs avoid an unrelated IPv6 host dev server.
 
 ## Cleanup and logs
 
-Successful startup removes completed `ed-migrate` and `ed-milvus-init` helpers.
+Successful startup removes completed `ed-db-init`, `ed-migrate`, and `ed-milvus-init` helpers.
 Tests use predictable `ed-api-test`, `ed-webapp-test`, and `ed-python-test` container
 names and remove them after running. `npm run cleanup` additionally removes unused
 test images and dangling images labelled as this project. Running services,
@@ -122,11 +129,19 @@ types, 394 degree-linked course options, institutions, languages, goals, and sub
 ratings. Drizzle transactions, password hashing, server sessions, and database
 constraints enforce the account contract. Email/SMS delivery remains unconfigured.
 
-The existing `ai-learning-platform_postgres_data` volume is reused. Stop/down and
+The existing `ai-learning-platform_postgres_data` volume now stores both databases.
+The database initialization job provisions the separate LiteLLM role/database on
+new and existing volumes before app migrations or gateway startup. Stop/down and
 cleanup never delete data volumes. Startup seeds are repeatable and do not depend
-on Wikidata; the explicit sync command retains saved boards on upstream failure.
+on external board requests. The board command reconciles a reviewed local India catalog;
+invalid historical imports are retired without deleting profile references.
 Changing `.env` database passwords does not change existing database credentials.
 Use matching app credentials if you previously customized them.
+
+The earlier separate LiteLLM database was copied and verified before its container
+was removed. Its original volume is retained only as a rollback copy; it is no
+longer mounted by any service. Private pre-migration dumps and verification records
+are under the ignored `infrastructure/backups/` directory.
 
 See the [infrastructure guide](infrastructure/README.md),
 [API guide](apps/ai-learning-platform-api/README.md),

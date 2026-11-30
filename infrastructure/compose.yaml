@@ -19,10 +19,21 @@ x-api-environment: &api-environment
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   TRUST_PROXY_HOPS: '1'
   API_DB_POOL_SIZE: ${API_DB_POOL_SIZE:-8}
+  AI_CREDENTIALS_KEY: ${AI_CREDENTIALS_KEY:?Run npm run setup}
   LITELLM_BASE_URL: http://litellm:4000/v1
   LITELLM_API_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
   PYTHON_SERVICE_URL: http://python:8000
   MILVUS_URI: http://milvus:19530
+  KNOWLEDGE_SEARCH_PROVIDER: ${KNOWLEDGE_SEARCH_PROVIDER:-tavily}
+  SEARXNG_URL: ${SEARXNG_URL:-}
+  KNOWLEDGE_ADMIN_EMAILS: ${KNOWLEDGE_ADMIN_EMAILS:-}
+  KNOWLEDGE_ADMIN_USER_IDS: ${KNOWLEDGE_ADMIN_USER_IDS:-}
+  KNOWLEDGE_INTERNAL_TOKEN: ${KNOWLEDGE_INTERNAL_TOKEN:-}
+  KNOWLEDGE_EMBEDDING_MODEL: ${KNOWLEDGE_EMBEDDING_MODEL:-}
+  KNOWLEDGE_S3_ENDPOINT: http://minio:9000
+  KNOWLEDGE_S3_BUCKET: ${KNOWLEDGE_S3_BUCKET:-learning-knowledge}
+  KNOWLEDGE_S3_ACCESS_KEY: ${MINIO_ROOT_USER:-learning_platform}
+  KNOWLEDGE_S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?Run npm run setup}
 
 services:
   # Keep the service name and volume to preserve the existing application database.
@@ -38,21 +49,21 @@ services:
       [
         postgres,
         -c,
-        shared_buffers=128MB,
+        shared_buffers=192MB,
         -c,
         work_mem=4MB,
         -c,
         maintenance_work_mem=64MB,
         -c,
-        max_connections=50,
+        max_connections=60,
         -c,
         max_wal_size=1GB,
       ]
     ports: ['127.0.0.1:${APP_DB_PORT:-38432}:5432']
     volumes: [postgres_data:/var/lib/postgresql]
     shm_size: 256m
-    mem_limit: 768m
-    cpus: 1.0
+    mem_limit: 1g
+    cpus: 1.5
     healthcheck:
       test:
         [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
@@ -86,6 +97,21 @@ services:
       timeout: 3s
       retries: 10
 
+  database-init:
+    container_name: ed-db-init
+    image: ai-learning-platform-api:local
+    build: { context: ../apps/ai-learning-platform-api, target: runtime }
+    environment:
+      <<: *api-environment
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?Run npm run setup}
+    command: [node, src/db/ensure-databases.js]
+    restart: 'no'
+    init: true
+    mem_limit: 256m
+    cpus: 0.5
+    depends_on:
+      postgres: { condition: service_healthy }
+
   migrate:
     container_name: ed-migrate
     image: ai-learning-platform-api:local
@@ -97,7 +123,7 @@ services:
     mem_limit: 384m
     cpus: 0.75
     depends_on:
-      postgres: { condition: service_healthy }
+      database-init: { condition: service_completed_successfully }
 
   api:
     container_name: ed-api
@@ -129,6 +155,33 @@ services:
       retries: 6
       start_period: 15s
 
+  knowledge-worker:
+    container_name: ed-knowledge-worker
+    <<: *defaults
+    image: ai-learning-platform-api:local
+    build: { context: ../apps/ai-learning-platform-api, target: runtime }
+    environment:
+      <<: *api-environment
+      API_DB_POOL_SIZE: '2'
+      LOG_PROCESS_NAME: ed-knowledge-worker
+    command: [node, src/knowledge/worker.js]
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:size=32m,mode=1777']
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    cpus: 0.75
+    stop_grace_period: 90s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, node, src/knowledge/health.js]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
   webapp:
     container_name: ed-webapp
     <<: *defaults
@@ -147,41 +200,6 @@ services:
       interval: 15s
       timeout: 5s
       retries: 6
-
-  litellm-db:
-    container_name: ed-litellm-db
-    <<: *defaults
-    profiles: [ai]
-    image: postgres:18-alpine
-    ports: ['127.0.0.1:${LITELLM_DB_PORT:-38433}:5432']
-    environment:
-      POSTGRES_DB: litellm
-      POSTGRES_USER: litellm
-      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD:?Run npm run setup}
-    command:
-      [
-        postgres,
-        -c,
-        shared_buffers=96MB,
-        -c,
-        work_mem=2MB,
-        -c,
-        maintenance_work_mem=64MB,
-        -c,
-        max_connections=30,
-        -c,
-        max_wal_size=512MB,
-      ]
-    volumes: [litellm_postgres_data:/var/lib/postgresql]
-    shm_size: 128m
-    mem_limit: 512m
-    cpus: 0.75
-    healthcheck:
-      test: [CMD-SHELL, pg_isready -U litellm -d litellm]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 10s
 
   ollama:
     container_name: ed-ollama
@@ -224,7 +242,7 @@ services:
         '1',
       ]
     environment:
-      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?Run npm run setup}@litellm-db:5432/litellm
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?Run npm run setup}@postgres:5432/litellm
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?Run npm run setup}
       UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
@@ -245,7 +263,7 @@ services:
     cpus: 1.5
     stop_grace_period: 45s
     depends_on:
-      litellm-db: { condition: service_healthy }
+      database-init: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       ollama: { condition: service_healthy }
     healthcheck:
@@ -382,11 +400,12 @@ services:
       LITELLM_API_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
       MILVUS_URI: http://milvus:19530
       MILVUS_HEALTH_URL: http://milvus:9091/healthz
+      KNOWLEDGE_INTERNAL_TOKEN: ${KNOWLEDGE_INTERNAL_TOKEN:-}
     init: true
     read_only: true
     tmpfs: ['/tmp:size=32m,mode=1777']
     security_opt: [no-new-privileges:true]
-    mem_limit: 256m
+    mem_limit: 768m
     cpus: 0.75
     depends_on:
       redis: { condition: service_healthy }
@@ -438,7 +457,6 @@ services:
 
 volumes:
   postgres_data:
-  litellm_postgres_data:
   redis_data:
   ollama_data:
   etcd_data:

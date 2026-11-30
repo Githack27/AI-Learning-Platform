@@ -2,11 +2,13 @@ import { before, after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'
 import { connectDatabase } from '../src/db/client.js'
 import { seedDatabase } from '../src/db/seed.js'
 import { syncBoards } from '../src/db/boards.js'
+import { indianBoards } from '../src/db/indian-boards.js'
 import * as t from '../src/db/schema.js'
 import { buildApp } from '../src/app.js'
 import { tokenHash } from '../src/security.js'
@@ -482,48 +484,92 @@ test(
   },
 )
 
-test('Wikidata sync deduplicates IDs and retains data on an upstream failure', async () => {
-  const mockId = 'Q9999999999999'
-  const item = {
-    board: { value: `http://www.wikidata.org/entity/${mockId}` },
-    boardLabel: { value: `${prefix} Board` },
-    shortName: { value: 'TEST' },
-  }
-  const fetcher = async (url) => {
-    assert.equal(url.origin, 'https://query.wikidata.org')
-    assert.ok(url.searchParams.get('query').includes('wd:Q668'))
-    return {
-      ok: true,
-      json: async () => ({ results: { bindings: [item, item] } }),
-    }
-  }
+test('board SQL migration and reseeds retire polluted imports, preserve profile references and remain idempotent', async () => {
+  const [cbse] = await db
+    .select()
+    .from(t.educationBoards)
+    .where(eq(t.educationBoards.code, 'CBSE'))
+  const [imported] = await db
+    .insert(t.educationBoards)
+    .values({
+      code: `Q${Date.now()}`,
+      name: `${prefix} Barbados-India relations`,
+    })
+    .returning()
+  let userId
   try {
-    assert.equal(await syncBoards(db, fetcher), 1)
-    assert.equal(await syncBoards(db, fetcher), 1)
+    const data = payload('SCHOOL')
+    data.profile.details.education_board_id = imported.id
+    const result = await register(data)
+    userId = result.json().user.id
+    const sequence = (
+      await db.execute(sql`SELECT last_value FROM education_boards_id_seq`)
+    )[0].last_value
+    const migration = readFileSync(
+      new URL('../drizzle/0002_indian_education_boards.sql', import.meta.url),
+      'utf8',
+    )
+    await db.transaction(async (tx) => {
+      for (const statement of migration.split('--> statement-breakpoint'))
+        await tx.execute(sql.raw(statement))
+    })
+    assert.equal(await syncBoards(db), indianBoards.length)
+    await seedDatabase(db)
+    const active = await db
+      .select()
+      .from(t.educationBoards)
+      .where(eq(t.educationBoards.is_active, true))
+    assert.deepEqual(
+      active.map((board) => board.code).sort(),
+      indianBoards.map((board) => board.code).sort(),
+    )
+    assert.equal(active.find((board) => board.code === 'CBSE').id, cbse.id)
     assert.equal(
       (
         await db
           .select()
           .from(t.educationBoards)
-          .where(eq(t.educationBoards.wikidata_id, mockId))
-      ).length,
-      1,
+          .where(eq(t.educationBoards.id, imported.id))
+      )[0].is_active,
+      false,
     )
-    await assert.rejects(
-      syncBoards(db, async () => ({ ok: false, status: 503 })),
-    )
+    const savedProfile = await me(cookies(result))
+    assert.equal(savedProfile.statusCode, 200)
     assert.equal(
       (
         await db
           .select()
-          .from(t.educationBoards)
-          .where(eq(t.educationBoards.wikidata_id, mockId))
+          .from(t.schoolDetails)
+          .where(eq(t.schoolDetails.education_board_id, imported.id))
       ).length,
       1,
     )
+    assert.equal(
+      (await db.execute(sql`SELECT last_value FROM education_boards_id_seq`))[0]
+        .last_value,
+      sequence,
+    )
+    const freshApp = buildApp({ db, authLimit: 1000 })
+    try {
+      const publicOptions = (
+        await freshApp.inject('/api/onboarding/options')
+      ).json()
+      assert.equal(publicOptions.education_boards.length, indianBoards.length)
+      assert.ok(
+        !publicOptions.education_boards.some(
+          (board) => board.id === imported.id,
+        ),
+      )
+    } finally {
+      await freshApp.close()
+    }
+    const rejected = payload('SCHOOL')
+    rejected.profile.details.education_board_id = imported.id
+    assert.equal((await post('register', rejected)).statusCode, 400)
   } finally {
+    if (userId) await db.delete(t.users).where(eq(t.users.id, userId))
     await db
       .delete(t.educationBoards)
-      .where(eq(t.educationBoards.wikidata_id, mockId))
+      .where(eq(t.educationBoards.id, imported.id))
   }
 })

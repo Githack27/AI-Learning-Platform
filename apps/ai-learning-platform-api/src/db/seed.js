@@ -1,9 +1,12 @@
 import { eq } from 'drizzle-orm'
 import * as t from './schema.js'
 import { courseCatalog, industryCatalog } from './catalog.js'
+import { syncBoards } from './boards.js'
+import { seedKnowledge } from '../knowledge/seed.js'
 
 export async function seedDatabase(db) {
   await db.transaction(async (tx) => {
+    await seedKnowledge(tx)
     const seed = async (table, rows) => {
       const existing = await tx.select().from(table)
       const codes = new Set(existing.map((row) => row.code))
@@ -36,23 +39,7 @@ export async function seedDatabase(db) {
         ['ml', 'Malayalam'],
       ].map(([code, name]) => ({ code, name })),
     )
-    await seed(t.educationBoards, [
-      {
-        code: 'CBSE',
-        name: 'Central Board of Secondary Education',
-        short_name: 'CBSE',
-      },
-      {
-        code: 'CISCE',
-        name: 'Council for the Indian School Certificate Examinations',
-        short_name: 'CISCE',
-      },
-      {
-        code: 'NIOS',
-        name: 'National Institute of Open Schooling',
-        short_name: 'NIOS',
-      },
-    ])
+    await syncBoards(tx)
     await seed(
       t.schoolClasses,
       Array.from({ length: 13 }, (_, n) => ({

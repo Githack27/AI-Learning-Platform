@@ -1,4 +1,4 @@
-import { Field, PasswordField } from './Field.jsx'
+import { Field, PasswordField } from '../ui/Field.jsx'
 
 export default function AccountStep({ account, setAccount, errors }) {
   const field = (name) => ({
@@ -16,9 +16,16 @@ export default function AccountStep({ account, setAccount, errors }) {
         : account.password.length
           ? 1
           : 0
+
+  const barColors = [
+    strength >= 1 ? (strength === 1 ? 'bg-amber-400' : strength === 2 ? 'bg-sky-500' : 'bg-emerald-500') : 'bg-slate-200',
+    strength >= 2 ? (strength === 2 ? 'bg-sky-500' : 'bg-emerald-500') : 'bg-slate-200',
+    strength >= 3 ? 'bg-emerald-500' : 'bg-slate-200',
+  ]
+
   return (
     <>
-      <div className="form-grid">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           label="First name"
           required
@@ -79,11 +86,14 @@ export default function AccountStep({ account, setAccount, errors }) {
         {...field('password')}
       />
       {strength > 0 && (
-        <div className={`password-strength strength-${strength}`}>
-          <span />
-          <span />
-          <span />
-          <small>
+        <div className="-mt-1.5 flex items-center gap-1.5">
+          {barColors.map((color, idx) => (
+            <span
+              key={idx}
+              className={`h-1.5 w-10 rounded-full transition-colors ${color}`}
+            />
+          ))}
+          <small className="ml-1.5 text-xs font-medium text-slate-500">
             {strength === 1
               ? 'Keep going'
               : strength === 2
@@ -98,7 +108,7 @@ export default function AccountStep({ account, setAccount, errors }) {
         minLength={12}
         maxLength={128}
         autoComplete="new-password"
-        placeholder="Enter your password again"
+        placeholder="Re-enter your password"
         {...field('confirm_password')}
       />
     </>

@@ -27,18 +27,9 @@ try {
     logger.info('Lookup catalog seeded.')
   }
   if (command === 'boards' || command === 'setup') {
-    try {
-      logger.info(
-        `Synced ${await syncBoards(db)} Indian education boards from Wikidata.`,
-      )
-    } catch (error) {
-      logger.warn(error.message)
-      if (command === 'boards') process.exitCode = 1
-      else
-        logger.warn(
-          'Seeded boards remain available. Retry with npm run db:sync-boards.',
-        )
-    }
+    logger.info(
+      `Loaded ${await syncBoards(db)} education board choices from the reviewed India catalog.`,
+    )
   }
 } finally {
   await client.end()

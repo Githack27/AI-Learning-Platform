@@ -2,6 +2,9 @@
 
 import asyncio
 import os
+import hmac
+import json
+import sys
 from contextlib import asynccontextmanager
 
 import httpx
@@ -33,6 +36,37 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Learning Platform — Python Services", lifespan=lifespan)
+extract_semaphore = asyncio.Semaphore(1)
+
+@app.post('/internal/knowledge/extract')
+async def extract_knowledge(request: Request):
+    secret = os.environ.get('KNOWLEDGE_INTERNAL_TOKEN', '')
+    if not secret or not hmac.compare_digest(request.headers.get('authorization', ''), f'Bearer {secret}'):
+        return JSONResponse({'message': 'Not authorized.'}, status_code=401)
+    async with extract_semaphore:
+        data = bytearray()
+        try:
+            async with asyncio.timeout(30):
+                async for part in request.stream():
+                    data.extend(part)
+                    if len(data) > 29 * 1024 * 1024:
+                        return JSONResponse({'message': 'Document too large.'}, status_code=413)
+        except TimeoutError:
+            return JSONResponse({'message': 'Document upload timed out.'}, status_code=408)
+        process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'app.extractor', stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        try:
+            stdout, _ = await asyncio.wait_for(process.communicate(bytes(data)), timeout=45)
+            if process.returncode != 0:
+                return JSONResponse({'message': 'Document extraction failed.'}, status_code=422)
+            return JSONResponse(json.loads(stdout))
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            return JSONResponse({'message': 'Document extraction timed out.'}, status_code=422)
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
 
 
 @app.get("/health")

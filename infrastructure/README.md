@@ -10,13 +10,17 @@ The root npm package deliberately does not replace the existing per-app lockfile
 
 ```mermaid
 flowchart LR
+  subgraph SharedPostgres["ed-postgres: one PostgreSQL instance"]
+    AppDB[(ai_learning_platform)]
+    LLMDB[(litellm)]
+  end
   Browser --> Web[React / Vite or Nginx]
   Web --> API[Fastify API]
-  API --> AppDB[(App PostgreSQL)]
+  API --> AppDB
   API --> Redis[(Redis)]
   API -. future AI calls .-> Gateway[LiteLLM]
   API -. future workloads .-> Python[Python / FastAPI]
-  Gateway --> LLMDB[(LiteLLM PostgreSQL)]
+  Gateway --> LLMDB
   Gateway --> Redis
   Gateway --> Ollama[Ollama]
   Python --> Redis
@@ -56,22 +60,22 @@ including its volume ownership initialization and native engine seccomp setting.
 
 These are bounded local-development defaults, not throughput benchmark results.
 
-An idle local validation sample totaled about 1.6 GiB across the eleven running
-containers before loading any model. Weights, vector indexes, context size, and
-traffic increase that footprint; the ceilings below leave room for that work.
+The app and gateway share one PostgreSQL instance, avoiding a duplicate database
+server and buffer pool. Their query pools remain separate (eight app connections,
+five gateway connections). Model weights, vector indexes, context size, and traffic
+determine the remaining footprint.
 
-| Component          | Memory ceiling              | Main tuning                                                                                                  |
-| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| App PostgreSQL     | 768 MiB                     | 128 MiB shared buffers, 4 MiB work memory, 50 connections.                                                   |
-| LiteLLM PostgreSQL | 512 MiB                     | 96 MiB shared buffers, 2 MiB work memory, 30 connections.                                                    |
-| API                | 512 MiB                     | 256 MiB JS heap, 8 DB connections, bounded Argon2 concurrency, shared Redis rate limits.                     |
-| Redis              | 384 MiB                     | 128 MiB data limit leaves memory for allocator/AOF work; no eviction.                                        |
-| LiteLLM            | 1536 MiB                    | One worker, 5 DB connections, Redis state, bounded retry and request timeout.                                |
-| Ollama             | 4 GiB                       | One loaded model, one parallel request, 4096-token context, 32 queued requests, unload after 5 idle minutes. |
-| Milvus             | 3 GiB                       | Two CPU cores, bounded Go runtime memory, standalone topology.                                               |
-| etcd / MinIO       | 256 / 512 MiB               | Automatic etcd compaction, independent persistent storage.                                                   |
-| Python             | 256 MiB                     | One async worker, 64 concurrent requests, 32 HTTP connections, 8 Redis connections.                          |
-| Web                | 128 MiB built / 512 MiB dev | Nginx compressed assets and immutable hashed-asset caching in built mode.                                    |
+| Component         | Memory ceiling              | Main tuning                                                                                                  |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Shared PostgreSQL | 1 GiB                       | 192 MiB shared buffers, 4 MiB work memory, 60 connections; separate app/LiteLLM databases.                   |
+| API               | 512 MiB                     | 256 MiB JS heap, 8 DB connections, bounded Argon2 concurrency, shared Redis rate limits.                     |
+| Redis             | 384 MiB                     | 128 MiB data limit leaves memory for allocator/AOF work; no eviction.                                        |
+| LiteLLM           | 1536 MiB                    | One worker, 5 DB connections, Redis state, bounded retry and request timeout.                                |
+| Ollama            | 4 GiB                       | One loaded model, one parallel request, 4096-token context, 32 queued requests, unload after 5 idle minutes. |
+| Milvus            | 3 GiB                       | Two CPU cores, bounded Go runtime memory, standalone topology.                                               |
+| etcd / MinIO      | 256 / 512 MiB               | Automatic etcd compaction, independent persistent storage.                                                   |
+| Python            | 256 MiB                     | One async worker, 64 concurrent requests, 32 HTTP connections, 8 Redis connections.                          |
+| Web               | 128 MiB built / 512 MiB dev | Nginx compressed assets and immutable hashed-asset caching in built mode.                                    |
 
 Named volumes keep database, model, and vector I/O inside Docker's Linux filesystem
 instead of slow Windows host mounts. Development mounts only source/config files;
@@ -97,28 +101,27 @@ the container ceiling covers the whole process.
 
 ## Networking and persistence
 
-Container URLs are `postgres:5432`, `litellm-db:5432`, `redis:6379`,
+Both databases use `postgres:5432`; other container URLs are `redis:6379`,
 `litellm:4000`, `ollama:11434`, `milvus:19530`, `python:8000`, and `api:3000`.
 Use service DNS names inside containers, never `localhost` for another service.
 The single project network keeps service discovery simple. Host-facing ports use
 `127.0.0.1` in the 38000–39999 range; see the root README for the complete mapping.
 All container ports remain unchanged. For example, `38432:5432` maps the host's
-app database port to PostgreSQL's default port. Browser API requests still go
+shared database port to PostgreSQL's default port. Browser API requests still go
 through the web container; direct API access uses host port 38001.
 Containers use fixed `ed-<service>` names. A second copy of the stack on the same
 Docker daemon needs another naming scheme because fixed names are daemon-wide.
 API container environment includes gateway, Python, and Milvus addresses for future
 feature clients. The web container proxies `/api` without revealing server keys.
 
-| Named volume            | Content                                                 |
-| ----------------------- | ------------------------------------------------------- |
-| `postgres_data`         | Existing app DB; name preserved from the initial setup. |
-| `litellm_postgres_data` | Gateway models, keys, usage metadata.                   |
-| `redis_data`            | Redis AOF/state.                                        |
-| `ollama_data`           | Model downloads and Ollama runtime data.                |
-| `milvus_data`           | Vector runtime and local data.                          |
-| `etcd_data`             | Vector metadata.                                        |
-| `minio_data`            | Vector object storage.                                  |
+| Named volume    | Content                                                         |
+| --------------- | --------------------------------------------------------------- |
+| `postgres_data` | Both app and LiteLLM databases; existing volume name preserved. |
+| `redis_data`    | Redis AOF/state.                                                |
+| `ollama_data`   | Model downloads and Ollama runtime data.                        |
+| `milvus_data`   | Vector runtime and local data.                                  |
+| `etcd_data`     | Vector metadata.                                                |
+| `minio_data`    | Vector object storage.                                          |
 
 Root stop/down commands never pass `--volumes`. Do not delete volumes to fix a
 password mismatch. Changing `.env` credentials does not alter credentials already
@@ -126,12 +129,27 @@ stored in a PostgreSQL volume. For passwords containing URL-reserved characters,
 use URL-safe generated values here or explicitly encode their URI representation
 when adapting the connection configuration.
 
+The `database-init` job provisions a separate `litellm` login and owned database in
+the shared instance, including for existing volumes. It preserves existing tables,
+applies the saved password, and denies the LiteLLM role superuser, role creation,
+database creation, replication, and app-database connection privileges. The gateway
+waits for this job before starting; app migrations follow it as well. The job is
+removed after startup with the other completed helpers.
+
+During consolidation, the old LiteLLM database was dumped, restored as its own
+role, and verified using table row counts and content fingerprints before switching
+the gateway connection. The old `ai-learning-platform_litellm_postgres_data` volume
+is retained as an offline rollback copy, outside the active Compose configuration.
+Private app/LiteLLM dumps and verification records are in ignored
+`infrastructure/backups/`. They must not be included in source control or images.
+
 ## Operations
 
 `npm run dev` is detached and returns only when services are healthy. The migration
 container exits successfully before API startup. Routine startup uses `init`
-(migrate + seed) without an external Wikidata call. `npm run db:setup` additionally
-attempts the India-only board sync, retaining existing data on upstream failures.
+(migrate + seed), including the reviewed Indian board catalog. `npm run db:setup`
+and `npm run db:sync-boards` load the same local catalog without external requests.
+The board data migration retires invalid imports while preserving profile references.
 
 `npm test` creates a dedicated `ai_learning_platform_test` database when missing,
 runs account tests there, and removes disposable test containers. It does not
