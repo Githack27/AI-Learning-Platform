@@ -1,10 +1,11 @@
 import { limitedJson } from './providers.js'
+import { streamingCompletion } from './gateway-stream.js'
 export const gatewayModel = (credentials) =>
   `${credentials.provider.prefix}/${credentials.model.id}`
 export async function completion(
   credentials,
   messages,
-  { fetcher = fetch, maxTokens = 2048, signal } = {},
+  { fetcher = fetch, maxTokens = 2048, signal, onDelta } = {},
 ) {
   const base = process.env.LITELLM_BASE_URL || 'http://litellm:4000/v1'
   let response
@@ -20,6 +21,9 @@ export async function completion(
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${process.env.LITELLM_API_KEY}`,
+          ...(onDelta
+            ? { 'x-litellm-include-cost-in-streaming-usage': 'true' }
+            : {}),
         },
         body: JSON.stringify({
           model: gatewayModel(credentials),
@@ -37,7 +41,10 @@ export async function completion(
                   credentials.model.outputLimit || maxTokens,
                 ),
               }),
-          stream: false,
+          stream: !!onDelta,
+          ...(onDelta && !credentials.memory
+            ? { stream_options: { include_usage: true } }
+            : {}),
           store: false,
           caching: false,
           metadata: { tags: ['learning-assistant'] },
@@ -81,6 +88,7 @@ export async function completion(
       ),
       { statusCode: response.status === 429 ? 429 : 502, safeToExpose: true },
     )
+  if (onDelta) return streamingCompletion(response, credentials, onDelta)
   let data
   try {
     data = await limitedJson(response, 2 * 1024 * 1024)

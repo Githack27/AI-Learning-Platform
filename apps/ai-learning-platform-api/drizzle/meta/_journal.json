@@ -64,6 +64,13 @@
       "when": 1796019796748,
       "tag": "0008_conversation_compaction",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796020000000,
+      "tag": "0009_curriculum_materials",
+      "breakpoints": true
     }
   ]
 }

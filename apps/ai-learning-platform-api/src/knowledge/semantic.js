@@ -1,19 +1,21 @@
 import { createHash } from 'node:crypto'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, inArray, sql } from 'drizzle-orm'
 import * as k from '../db/knowledge-schema.js'
 
 const model = () => process.env.KNOWLEDGE_EMBEDDING_MODEL
+const identity = () =>
+  `${model()}:${process.env.KNOWLEDGE_EMBEDDING_VERSION || 'passages-v2'}`
 const collection = () =>
   `knowledge_${createHash('sha256')
-    .update(model() || 'disabled')
+    .update(identity())
     .digest('hex')
     .slice(0, 12)}`
-async function vectors(texts) {
+async function vectors(texts, timeout = 120000) {
   const response = await fetch(
     `${process.env.LITELLM_BASE_URL || 'http://litellm:4000/v1'}/embeddings`,
     {
       method: 'POST',
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(timeout),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${process.env.LITELLM_API_KEY}`,
@@ -33,6 +35,7 @@ async function vectors(texts) {
         !Array.isArray(row) ||
         !row.length ||
         row.length > 8192 ||
+        row.length !== rows[0].length ||
         row.some((value) => !Number.isFinite(value)),
     )
   )
@@ -73,12 +76,19 @@ export async function indexDocument(db, documentId) {
     .where(eq(k.knowledgeChunks.document_id, document.id))
     .orderBy(k.knowledgeChunks.chunk_index)
   let initialized = false
-  for (let offset = 0; offset < chunks.length; offset += 16) {
+  // Short local batches leave gaps for interactive query embeddings instead of
+  // monopolising Ollama behind a long background request.
+  const batchSize = 4
+  for (let offset = 0; offset < chunks.length; offset += batchSize) {
     const batch = chunks
-      .slice(offset, offset + 16)
-      .filter((chunk) => chunk.metadata.embeddingModel !== model())
+      .slice(offset, offset + batchSize)
+      .filter((chunk) => chunk.metadata.embeddingModel !== identity())
     if (!batch.length) continue
-    const embeddings = await vectors(batch.map((chunk) => chunk.chunk_content))
+    const embeddings = await vectors(
+      batch.map(
+        (chunk) => `search_document: ${document.title}\n${chunk.chunk_content}`,
+      ),
+    )
     if (!initialized) {
       const exists = await milvus('collections/has', {})
       if (!exists.has)
@@ -89,7 +99,8 @@ export async function indexDocument(db, documentId) {
           metricType: 'COSINE',
           primaryFieldName: 'id',
           vectorFieldName: 'vector',
-          params: { max_length: '64' },
+          params: { max_length: 64, enableDynamicField: true },
+          consistencyLevel: 'Strong',
         })
       initialized = true
     }
@@ -97,23 +108,37 @@ export async function indexDocument(db, documentId) {
       data: batch.map((chunk, index) => ({
         id: chunk.id,
         vector: embeddings[index],
+        documentId: document.id,
       })),
     })
-    for (const chunk of batch)
-      await db
-        .update(k.knowledgeChunks)
-        .set({ metadata: { ...chunk.metadata, embeddingModel: model() } })
-        .where(eq(k.knowledgeChunks.id, chunk.id))
+    await db
+      .update(k.knowledgeChunks)
+      .set({
+        metadata: sql`${k.knowledgeChunks.metadata} || ${JSON.stringify({ embeddingModel: identity() })}::jsonb`,
+      })
+      .where(
+        inArray(
+          k.knowledgeChunks.id,
+          batch.map((chunk) => chunk.id),
+        ),
+      )
   }
 }
-export async function semanticIds(query) {
+export async function semanticIds(query, { documentIds } = {}) {
   if (!model()) return []
-  const [vector] = await vectors([query])
+  const exists = await milvus('collections/has', {})
+  if (!exists.has) return []
+  const [vector] = await vectors([`search_query: ${query}`], 15000)
   const result = await milvus('entities/search', {
     data: [vector],
     annsField: 'vector',
     limit: 30,
     outputFields: ['id'],
+    ...(documentIds
+      ? {
+          filter: `documentId in ${JSON.stringify(documentIds.filter((id) => /^[\da-f-]{36}$/i.test(id)).slice(0, 2000))}`,
+        }
+      : {}),
   })
   return result
     .map((row) => row.id)

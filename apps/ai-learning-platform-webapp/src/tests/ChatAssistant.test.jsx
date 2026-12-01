@@ -361,3 +361,120 @@ test('hides model label in responses, toggles reply time on click, copies messag
   await user.click(screen.getByRole('textbox', { name: 'Message assistant' }))
   expect(screen.queryByRole('listbox', { name: 'Chat model' })).toBeNull()
 })
+
+test('expands chat composer cleanly up to max height and enables scroll only beyond it', async () => {
+  const user = userEvent.setup()
+  render(<LearningWorkspace user={userFixture} onSignOut={vi.fn()} />)
+
+  const textbox = screen.getByRole('textbox', { name: 'Message assistant' })
+  let mockScrollHeight = 110
+  Object.defineProperty(textbox, 'scrollHeight', {
+    configurable: true,
+    get: () => mockScrollHeight,
+  })
+
+  await user.type(textbox, 'Multiline text')
+  expect(textbox.style.height).toBe('110px')
+  expect(textbox.style.overflowY).toBe('hidden')
+
+  mockScrollHeight = 260
+  await user.type(textbox, ' overflowing limit')
+  expect(textbox.style.height).toBe('184px')
+  expect(textbox.style.overflowY).toBe('auto')
+
+  const composerCard = textbox.closest('.rounded-2xl')
+  expect(composerCard.className).not.toContain('focus-within:ring-')
+  expect(composerCard.className).not.toContain('focus-within:border-brand')
+  expect(textbox.className).toContain('focus-visible:outline-none')
+})
+
+test('supports safe file attachments via +, rejects >100MB and script/bash files, and sends attached ids', async () => {
+  const user = userEvent.setup({ applyAccept: false })
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        name: 'notes.txt',
+        mime: 'text/plain',
+        size: 16,
+        pages: 1,
+        warnings: [],
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    ),
+  )
+
+  try {
+    render(<LearningWorkspace user={userFixture} onSignOut={vi.fn()} />)
+    await screen.findByRole('combobox', { name: 'Chat model' })
+
+    const input = screen.getByLabelText('Choose attachment files')
+
+    const shellScript = new File(['#!/bin/bash\necho hi'], 'run.sh', {
+      type: 'application/x-sh',
+    })
+    await user.upload(input, shellScript)
+    expect(screen.getByRole('alert').textContent).toContain('not allowed')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const disguisedBash = new File(
+      ['#!/usr/bin/env bash\nset -euo pipefail\necho hi'],
+      'disguised.txt',
+      { type: 'text/plain' },
+    )
+    await user.upload(input, disguisedBash)
+    expect(screen.getByRole('alert').textContent).toContain(
+      'script or bash formatter',
+    )
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    const oversized = {
+      name: 'huge.pdf',
+      size: 100 * 1024 * 1024 + 1,
+      type: 'application/pdf',
+    }
+    const { validateAttachmentFile } = await import(
+      '../components/chat/attachmentSecurity.js'
+    )
+    const sizeCheck = await validateAttachmentFile(oversized)
+    expect(sizeCheck.ok).toBe(false)
+    expect(sizeCheck.error).toContain('100 MB')
+
+    const cleanFile = new File(['Newton laws note'], 'notes.txt', {
+      type: 'text/plain',
+    })
+    await user.upload(input, cleanFile)
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/assistant/attachments',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            'X-CSRF-Protection': '1',
+            'X-Attachment-Name': 'notes.txt',
+            'X-Attachment-Mime': 'text/plain',
+          }),
+        }),
+      ),
+    )
+    const attachedBar = screen.getByLabelText('Attached files')
+    expect(within(attachedBar).getByText('notes.txt')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        '/assistant/chat',
+        expect.objectContaining({
+          body: expect.objectContaining({
+            attachmentIds: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'],
+          }),
+        }),
+      ),
+    )
+    const log = screen.getByRole('log', { name: 'Chat messages' })
+    expect(within(log).getByText('notes.txt')).toBeTruthy()
+  } finally {
+    fetchSpy.mockRestore()
+  }
+})

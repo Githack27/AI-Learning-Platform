@@ -161,12 +161,16 @@ export function zipCatalogue(tail, totalSize) {
   }
   return names
 }
-export function publisherReader(source, fetcher = safeFetch) {
+export function publisherReader(
+  source,
+  fetcher = safeFetch,
+  { maxRequests = 240, budgetMs = 240000 } = {},
+) {
   const robots = new Map()
   let requests = 0
-  const deadline = Date.now() + 240000
+  const deadline = Date.now() + budgetMs
   const raw = async (url, options = {}) => {
-    if (++requests > 240 || Date.now() > deadline)
+    if (++requests > maxRequests || Date.now() > deadline)
       throw new Error('Publisher navigation reached its request or time limit.')
     const safe = normalizeUrl(url)
     if (!matchesHost(new URL(safe).hostname, source.allowed_hosts))

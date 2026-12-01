@@ -1,4 +1,4 @@
-import { and, or, eq, inArray, desc, sql } from 'drizzle-orm'
+import { and, or, eq, ne, inArray, desc, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { randomUUID, createHash } from 'node:crypto'
 import * as k from '../db/knowledge-schema.js'
@@ -14,9 +14,11 @@ import {
 import { criteriaKey, createSearchProvider } from './providers.js'
 import { createKnowledgeQueue } from './queue.js'
 import { normalizeUrl, matchesHost, validateDocumentBytes } from './safety.js'
-import { storeOriginal, readOriginal } from './storage.js'
+import { storeOriginal, readOriginal, openOriginalPdf } from './storage.js'
 import { semanticIds, reciprocalRankFuse } from './semantic.js'
 import { tavilyConfig } from '../assistant/settings.js'
+import { ensureResourceFiles, openMaterialPdf } from './materials.js'
+import { sendPdfStream } from './pdf-response.js'
 import {
   textbookCatalogState,
   ensureTextbookCatalog,
@@ -80,6 +82,36 @@ export function registerKnowledgeRoutes(
 ) {
   let connection
   let uploadInFlight = false
+  let fileResponses = 0
+  const takeFileSlot = (request) => {
+    if (fileResponses >= 6)
+      fail('The document reader is busy. Please retry shortly.', 429)
+    fileResponses++
+    request.knowledgeFileSlot = true
+  }
+  const releaseFile = (request) => {
+    if (request.knowledgeFileSlot) {
+      request.knowledgeFileSlot = false
+      fileResponses--
+    }
+  }
+  app.addHook('onResponse', async (request) => releaseFile(request))
+  app.addHook('onRequestAbort', async (request) => {
+    request.knowledgeFileAborted = true
+    if (!request.knowledgeFileReading) releaseFile(request)
+  })
+  const readFileForRequest = async (request, load) => {
+    takeFileSlot(request)
+    request.knowledgeFileReading = true
+    try {
+      const result = await load()
+      result.body?.once('close', () => releaseFile(request))
+      return result
+    } finally {
+      request.knowledgeFileReading = false
+      if (request.knowledgeFileAborted) releaseFile(request)
+    }
+  }
   const releaseUpload = (request) => {
     if (request.knowledgeUploadSlot) {
       request.knowledgeUploadSlot = false
@@ -225,13 +257,25 @@ export function registerKnowledgeRoutes(
         desc(k.learningResources.approved_at),
       )
       .limit(100)
+    const resources = []
+    for (const { resource, ...source } of rows) {
+      const files = await ensureResourceFiles(db, resource, user.id)
+      resources.push({
+        ...resource,
+        ...source,
+        files: files.map((file) => ({
+          position: file.position,
+          title: file.title,
+          status: file.status,
+          documentId: file.document_id,
+          url: `/api/syllabus/resources/${resource.id}/files/${file.position}`,
+        })),
+      })
+    }
     return {
       criteria: filter,
       textbookCatalog: await textbookCatalogState(db, filter),
-      resources: rows.map(({ resource, ...source }) => ({
-        ...resource,
-        ...source,
-      })),
+      resources,
       discoveryAvailable: createSearchProvider(await tavilyConfig(db, user.id))
         .configured,
     }
@@ -344,6 +388,49 @@ export function registerKnowledgeRoutes(
     }
     return job
   })
+  app.get(
+    '/api/syllabus/resources/:id/files/:position',
+    {
+      config: { rateLimit: { max: 90, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { user } = await identity(request)
+      const id = parse(uuidSchema, request.params.id)
+      const position = parse(
+        z.coerce.number().int().min(1).max(500),
+        request.params.position,
+      )
+      const [resource] = await db
+        .select()
+        .from(k.learningResources)
+        .where(
+          and(
+            eq(k.learningResources.id, id),
+            eq(k.learningResources.status, 'APPROVED'),
+            eq(k.learningResources.visibility, 'GLOBAL'),
+          ),
+        )
+      if (!resource) fail('Resource not found.', 404)
+      const files = await ensureResourceFiles(db, resource, user.id)
+      const file = files.find((candidate) => candidate.position === position)
+      if (!file) fail('Chapter not found.', 404)
+      try {
+        const fileStream = await readFileForRequest(request, () =>
+          openMaterialPdf(db, file.id, {
+            range: request.headers.range,
+            ifRange: request.headers['if-range'],
+          }),
+        )
+        return sendPdfStream(reply, fileStream, `${file.title}.pdf`)
+      } catch (error) {
+        if (error.statusCode) throw error
+        fail(
+          'The publisher PDF is temporarily unavailable. Please retry shortly.',
+          502,
+        )
+      }
+    },
+  )
   app.get('/api/knowledge/documents/:id', async (request, reply) => {
     const { user, profile } = await identity(request)
     const [document] = await db
@@ -367,7 +454,11 @@ export function registerKnowledgeRoutes(
   app.get('/api/knowledge/documents/:id/file', async (request, reply) => {
     const { user, profile } = await identity(request)
     const [document] = await db
-      .select()
+      .select({
+        title: k.sourceDocuments.title,
+        mime_type: k.sourceDocuments.mime_type,
+        storage_key: k.sourceDocuments.storage_key,
+      })
       .from(k.sourceDocuments)
       .where(
         and(
@@ -381,11 +472,23 @@ export function registerKnowledgeRoutes(
         ),
       )
     if (!document?.storage_key) fail('Document not found.', 404)
+    if (document.mime_type === 'application/pdf') {
+      const fileStream = await readFileForRequest(request, () =>
+        openOriginalPdf(document.storage_key, {
+          range: request.headers.range,
+          ifRange: request.headers['if-range'],
+        }),
+      )
+      return sendPdfStream(reply, fileStream, `${document.title}.pdf`)
+    }
+    const bytes = await readFileForRequest(request, () =>
+      readOriginal(document.storage_key),
+    )
     reply
       .header('Cache-Control', 'private, no-store')
       .header('Content-Disposition', 'attachment; filename="learning-resource"')
       .type('application/octet-stream')
-    return reply.send(await readOriginal(document.storage_key))
+    return reply.send(bytes)
   })
   app.post(
     '/api/knowledge/uploads',
@@ -943,7 +1046,12 @@ export function registerKnowledgeRoutes(
         visibility: k.sourceDocuments.visibility,
       })
       .from(k.sourceDocuments)
-      .where(eq(k.sourceDocuments.owner_learner_profile_id, profile.id))
+      .where(
+        and(
+          eq(k.sourceDocuments.owner_learner_profile_id, profile.id),
+          ne(k.sourceDocuments.document_type, 'CHAT_ATTACHMENT'),
+        ),
+      )
       .orderBy(desc(k.sourceDocuments.created_at))
       .limit(100)
   })

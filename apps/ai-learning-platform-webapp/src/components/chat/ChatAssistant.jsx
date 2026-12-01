@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import ContextUsage from './ContextUsage.jsx'
-import { CheckIcon, CopyIcon } from '../ui/Icons.jsx'
+import CopyButton from './CopyButton.jsx'
+import ResponseContent from './ResponseContent.jsx'
 import SelectDropdown from '../ui/SelectDropdown.jsx'
+import {
+  ACCEPTED_ATTACHMENT_ATTR,
+  formatAttachmentSize,
+} from './attachmentSecurity.js'
+
+const MAX_COMPOSER_HEIGHT = 184
 
 function formatReplyTime(value, todayKey) {
   if (!value) return ''
@@ -16,51 +23,12 @@ function formatReplyTime(value, todayKey) {
 }
 
 function CopyMessageButton({ text, isUser }) {
-  const [copied, setCopied] = useState(false)
-  const timerRef = useRef(null)
-
-  useEffect(() => () => clearTimeout(timerRef.current), [])
-
-  const copy = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text)
-      } else {
-        const area = document.createElement('textarea')
-        area.value = text
-        area.style.position = 'fixed'
-        area.style.opacity = '0'
-        document.body.appendChild(area)
-        area.select()
-        document.execCommand('copy')
-        document.body.removeChild(area)
-      }
-    } catch {
-      return
-    }
-    setCopied(true)
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => setCopied(false), 1800)
-  }
-
-  const label = isUser ? 'Copy message' : 'Copy response'
-
   return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={copied ? 'Copied' : label}
-      title={copied ? 'Copied' : label}
-      className={`mt-1 grid size-6 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 ${
-        isUser ? 'self-start' : 'self-end'
-      }`}
-    >
-      {copied ? (
-        <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
-      ) : (
-        <CopyIcon className="h-3.5 w-3.5" />
-      )}
-    </button>
+    <CopyButton
+      text={text}
+      label={isUser ? 'Copy message' : 'Copy response'}
+      className={'mt-1 ' + (isUser ? 'self-start' : 'self-end')}
+    />
   )
 }
 function ComposerIcon({ name, size = 16 }) {
@@ -104,6 +72,9 @@ export default function ChatAssistant({
   activeConversation,
   draft,
   onDraftChange,
+  attachments = [],
+  onAttachFiles,
+  onRemoveAttachment,
   onSubmit,
   inputRef,
   onFocusInput,
@@ -115,6 +86,40 @@ export default function ChatAssistant({
 }) {
   const [revealedTimes, setRevealedTimes] = useState({})
   const [todayKey] = useState(() => new Date().toDateString())
+  const localInputRef = useRef(null)
+  const fileInputRef = useRef(null)
+  const logRef = useRef(null)
+  const followResponse = useRef(true)
+  const previousConversation = useRef(null)
+  const resolvedInputRef = inputRef || localInputRef
+  const hasUploading = attachments.some((item) => item.status === 'uploading')
+  const hasReadyAttachments = attachments.some(
+    (item) => item.status === 'ready' && item.id,
+  )
+
+  useLayoutEffect(() => {
+    const el = resolvedInputRef.current
+    if (!el) return undefined
+
+    let lastWidth = el.clientWidth
+    const syncHeight = () => {
+      el.style.height = 'auto'
+      const nextHeight = Math.min(el.scrollHeight, MAX_COMPOSER_HEIGHT)
+      el.style.height = `${nextHeight}px`
+      el.style.overflowY =
+        el.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden'
+    }
+
+    syncHeight()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === lastWidth) return
+      lastWidth = el.clientWidth
+      syncHeight()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [draft, resolvedInputRef])
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -124,9 +129,22 @@ export default function ChatAssistant({
   }
 
   const hasMessages = Boolean(activeConversation?.messages.length)
+  useLayoutEffect(() => {
+    if (previousConversation.current !== activeConversation?.id) {
+      previousConversation.current = activeConversation?.id
+      followResponse.current = true
+    }
+    const log = logRef.current
+    if (
+      log &&
+      (followResponse.current ||
+        activeConversation?.messages.at(-1)?.role === 'user')
+    )
+      log.scrollTop = log.scrollHeight
+  }, [activeConversation?.id, activeConversation?.messages])
   const settings = configuration?.settings
   const latest = activeConversation?.messages
-    .filter((message) => message.role === 'assistant')
+    .filter((message) => message.role === 'assistant' && !message.streaming)
     .at(-1)
   const usage = activeConversation?.compactedAt ? null : latest?.usage
   const selectedMatches =
@@ -166,9 +184,16 @@ export default function ChatAssistant({
       >
         {hasMessages && (
           <div
+            ref={logRef}
+            onScroll={(event) => {
+              const log = event.currentTarget
+              followResponse.current =
+                log.scrollHeight - log.scrollTop - log.clientHeight < 80
+            }}
             className="min-h-0 w-full flex-1 overflow-y-auto pb-4"
             role="log"
             aria-label="Chat messages"
+            aria-busy={busy}
           >
             <div className="mx-auto flex w-full max-w-[660px] flex-col gap-3">
               {activeConversation.messages.map((msg) => {
@@ -187,15 +212,22 @@ export default function ChatAssistant({
                     }`}
                   >
                     <div
-                      className={`flex max-w-[90%] flex-col ${
-                        isUser ? 'items-end' : 'items-start'
+                      className={`flex min-w-0 flex-col ${
+                        isUser
+                          ? 'max-w-[90%] items-end'
+                          : 'w-full max-w-full items-start'
                       }`}
                     >
                       <div
                         onClick={
                           !isUser && replyTime
                             ? (event) => {
-                                if (event.target.closest('a, button')) return
+                                if (
+                                  event.target.closest(
+                                    'a, button, summary, pre, code, table, input',
+                                  )
+                                )
+                                  return
                                 if (window.getSelection?.()?.toString()) return
                                 setRevealedTimes((prev) => ({
                                   ...prev,
@@ -204,25 +236,54 @@ export default function ChatAssistant({
                               }
                             : undefined
                         }
-                        className={`w-full rounded-2xl border px-4 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap text-slate-900 shadow-2xs ${
+                        className={`w-full rounded-2xl border px-4 py-2.5 text-sm leading-relaxed break-words text-slate-900 shadow-2xs ${
                           isUser
-                            ? 'rounded-br-sm border-indigo-100 bg-indigo-50/80'
+                            ? 'rounded-br-sm border-indigo-100 bg-indigo-50/80 whitespace-pre-wrap'
                             : `rounded-bl-sm border-slate-200 bg-slate-50 ${
                                 replyTime ? 'cursor-pointer' : ''
                               }`
                         }`}
                       >
-                        {msg.content}
+                        {isUser && msg.attachments?.length > 0 && (
+                          <div className="mb-2 flex flex-wrap gap-1.5">
+                            {msg.attachments.map((file) => (
+                              <span
+                                key={file.id || file.name}
+                                className="inline-flex max-w-full items-center gap-1 rounded-lg border border-indigo-200/80 bg-white/80 px-2 py-0.5 text-[11px] font-medium text-indigo-950"
+                              >
+                                <span className="truncate">{file.name}</span>
+                                {file.size != null && (
+                                  <span className="shrink-0 text-[10px] text-slate-400">
+                                    {formatAttachmentSize(file.size)}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {isUser ? (
+                          msg.content
+                        ) : (
+                          <ResponseContent content={msg.content} />
+                        )}
+                        {msg.streaming && (
+                          <span
+                            aria-hidden="true"
+                            className="mt-1 inline-block h-3 w-1 rounded-sm bg-indigo-400 motion-safe:animate-pulse"
+                          />
+                        )}
                         {!isUser && msg.citations?.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {msg.citations.map((citation) => (
                               <a
                                 key={citation.number}
                                 href={
-                                  citation.url &&
-                                  /^https:\/\//.test(citation.url)
-                                    ? citation.url
-                                    : `/api/knowledge/documents/${citation.documentId}/file`
+                                  citation.documentId
+                                    ? `/api/knowledge/documents/${citation.documentId}/file${citation.page ? `#page=${citation.page}` : ''}`
+                                    : citation.url &&
+                                        /^https:\/\//.test(citation.url)
+                                      ? citation.url
+                                      : undefined
                                 }
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -240,7 +301,9 @@ export default function ChatAssistant({
                           </div>
                         )}
                       </div>
-                      <CopyMessageButton text={msg.content} isUser={isUser} />
+                      {!msg.streaming && (
+                        <CopyMessageButton text={msg.content} isUser={isUser} />
+                      )}
                     </div>
                   </div>
                 )
@@ -255,7 +318,9 @@ export default function ChatAssistant({
         >
           {busy && (
             <p role="status" className="mb-3 text-xs text-slate-500">
-              Thinking with your selected model·
+              {activeConversation?.messages.some((message) => message.streaming)
+                ? 'Responding…'
+                : 'Preparing response…'}
             </p>
           )}
           {(error || configuration?.error) && (
@@ -266,21 +331,84 @@ export default function ChatAssistant({
               {error || configuration.error}
             </p>
           )}
-          <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.05)] focus-within:border-brand/60 focus-within:ring-4 focus-within:ring-brand/10">
-            <div className="flex min-h-[54px] items-center gap-2.5 py-2 pr-2.5 pl-3">
+          <div
+            className="rounded-2xl border border-slate-200 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.05)]"
+            onDragOver={(event) => {
+              if (onAttachFiles && !busy) event.preventDefault()
+            }}
+            onDrop={(event) => {
+              if (event.dataTransfer?.files?.length && onAttachFiles && !busy) {
+                event.preventDefault()
+                onAttachFiles(event.dataTransfer.files)
+              }
+            }}
+          >
+            {attachments.length > 0 && (
+              <div
+                className="flex flex-wrap gap-2 border-b border-slate-100 px-3 pt-2.5 pb-2"
+                aria-label="Attached files"
+              >
+                {attachments.map((item) => (
+                  <span
+                    key={item.localId}
+                    className="inline-flex max-w-[220px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+                  >
+                    {item.status === 'uploading' && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block size-3 shrink-0 animate-spin rounded-full border-2 border-brand border-r-transparent"
+                      />
+                    )}
+                    <span className="truncate font-medium">{item.name}</span>
+                    <span className="shrink-0 text-[10.5px] text-slate-400">
+                      {formatAttachmentSize(item.size)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAttachment?.(item.localId)}
+                      aria-label={`Remove ${item.name}`}
+                      className="ml-0.5 grid size-4 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="flex min-h-[54px] items-end gap-2.5 py-2.5 pr-2.5 pl-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={ACCEPTED_ATTACHMENT_ATTR}
+                className="sr-only"
+                aria-label="Choose attachment files"
+                disabled={busy}
+                onChange={(event) => {
+                  if (event.target.files?.length) {
+                    onAttachFiles?.(event.target.files)
+                  }
+                  event.target.value = ''
+                }}
+              />
               <button
                 type="button"
-                className="grid size-7.5 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-                onClick={onFocusInput}
-                aria-label="Add to prompt"
-                title="Add to prompt"
+                className="mb-px grid size-7.5 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                disabled={busy}
+                onClick={() =>
+                  onAttachFiles
+                    ? fileInputRef.current?.click()
+                    : onFocusInput?.()
+                }
+                aria-label="Attach files"
+                title="Attach files (PDF, DOCX, PPTX, TXT, MD, CSV, JSON — max 100 MB)"
               >
                 <ComposerIcon name="plus" size={15} />
               </button>
               <textarea
-                ref={inputRef}
+                ref={resolvedInputRef}
                 rows={1}
-                className="max-h-36 min-w-0 flex-1 resize-none border-0 bg-transparent py-1 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="max-h-[184px] min-w-0 flex-1 self-center resize-none overflow-x-hidden border-0 bg-transparent py-1 text-sm leading-[22px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none"
                 aria-label="Message assistant"
                 placeholder="Ask about anything..."
                 value={draft}
@@ -293,7 +421,12 @@ export default function ChatAssistant({
                 type="submit"
                 className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-deep text-white shadow-xs transition-all hover:bg-[#2a2678] active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
                 aria-label="Send message"
-                disabled={!draft.trim() || busy || configuration?.loading}
+                disabled={
+                  (!draft.trim() && !hasReadyAttachments) ||
+                  hasUploading ||
+                  busy ||
+                  configuration?.loading
+                }
               >
                 <ComposerIcon name="send" size={16} />
               </button>

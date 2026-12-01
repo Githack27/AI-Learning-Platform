@@ -20,6 +20,7 @@ export function buildApp({
   rateLimitNamespace = 'alp:ratelimit:',
   authLimit,
   assistantFetcher,
+  attachmentExtractor,
   knowledgeQueueFactory,
   ...options
 } = {}) {
@@ -95,6 +96,7 @@ export function buildApp({
       registerAssistantRoutes(routes, db, {
         redis: rateLimitRedis,
         fetcher: assistantFetcher,
+        attachmentExtractor,
       })
     })
   }

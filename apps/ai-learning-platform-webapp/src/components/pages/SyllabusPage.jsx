@@ -9,6 +9,16 @@ import PrivateLibrary from './syllabus/PrivateLibrary.jsx'
 export const buttonClass =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-50'
 export function ResourceCard({ resource }) {
+  const files = resource.files || []
+  const chapters = files.length
+    ? files
+    : (resource.metadata?.chapters || []).map((chapter, index) => ({
+        ...chapter,
+        position: index + 1,
+        url: `/api/syllabus/resources/${resource.id}/files/${index + 1}`,
+      }))
+  const ready = files.filter((file) => file.status === 'READY').length
+  const failed = files.filter((file) => file.status === 'FAILED').length
   const [preparing, setPreparing] = useState(false),
     [contextNotice, setContextNotice] = useState('')
   const prepareContext = async () => {
@@ -66,9 +76,13 @@ export function ResourceCard({ resource }) {
       <a
         className="group/link mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline"
         href={
-          resource.source_document_id
+          files[0]?.url ||
+          (resource.source_document_id
             ? `/api/knowledge/documents/${resource.source_document_id}/file`
-            : resource.external_url
+            : chapters.length ||
+                /\.pdf(?:$|\?)/i.test(resource.external_url || '')
+              ? `/api/syllabus/resources/${resource.id}/files/1`
+              : resource.external_url)
         }
         target="_blank"
         rel="noopener noreferrer"
@@ -92,28 +106,40 @@ export function ResourceCard({ resource }) {
           Download complete book (ZIP)
         </a>
       )}
-      {!!resource.metadata?.chapters?.length && (
+      {chapters.length > 1 && (
         <details className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
           <summary className="cursor-pointer text-xs font-semibold text-slate-700">
-            Read chapters ({resource.metadata.chapters.length})
+            Read chapters ({chapters.length})
           </summary>
           <ol className="mt-3 max-h-56 space-y-2 overflow-auto text-xs">
-            {resource.metadata.chapters.map((chapter) => (
-              <li key={chapter.number}>
+            {chapters.map((chapter) => (
+              <li key={chapter.position}>
                 <a
                   className="text-brand hover:underline"
                   href={chapter.url}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {chapter.title}
+                  {chapter.title.startsWith(resource.title + ' — ')
+                    ? chapter.title.slice(resource.title.length + 3)
+                    : chapter.title}
                 </a>
               </li>
             ))}
           </ol>
         </details>
       )}
-      {resource.source_document_id && (
+      {!!files.length && (
+        <p
+          className={`mt-3 text-xs leading-5 ${failed ? 'text-amber-700' : 'text-slate-500'}`}
+          role="status"
+        >
+          {ready === files.length
+            ? 'Ready for your assistant. Relevant pages are retrieved automatically.'
+            : `${ready} of ${files.length} PDFs ready for your assistant. ${failed ? `${failed} need another processing attempt.` : 'Preparing the remaining pages in the background.'}`}
+        </p>
+      )}
+      {resource.source_document_id && !files.length && (
         <button
           type="button"
           disabled={preparing}
@@ -150,6 +176,19 @@ export default function SyllabusPage() {
     [textbookJob, setTextbookJob] = useState(null),
     [textbookNotice, setTextbookNotice] = useState('')
   const requestedCatalogues = useRef(new Set())
+  const processingMaterials = data.resources.some((resource) =>
+    resource.files?.some((file) =>
+      ['PENDING', 'PROCESSING'].includes(file.status),
+    ),
+  )
+  useEffect(() => {
+    if (!processingMaterials) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible')
+        setResourceRevision((value) => value + 1)
+    }, 10000)
+    return () => clearInterval(timer)
+  }, [processingMaterials])
   useEffect(() => {
     const controller = new AbortController()
     Promise.all([

@@ -1,5 +1,5 @@
 import { Worker, Queue } from 'bullmq'
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, and, ne } from 'drizzle-orm'
 import { randomUUID, createHash } from 'node:crypto'
 import { connectDatabase } from '../db/client.js'
 import { createLogger } from '../logging/logger.js'
@@ -24,6 +24,7 @@ import { summarizeDocument } from '../assistant/summaries.js'
 import { documentAccess } from './routes.js'
 import { learnerProfiles } from '../db/schema.js'
 import { resolveTextbookCatalog } from './textbooks.js'
+import { ingestMaterial } from './materials.js'
 
 const log = createLogger({ processName: 'ed-knowledge-worker' })
 const { db, client } = connectDatabase(undefined, { max: 2 })
@@ -48,6 +49,18 @@ export async function runJob(job) {
     retry_count: job.attemptsMade,
   })
   try {
+    if (record.kind === 'MATERIAL') {
+      const documentId = await ingestMaterial(db, record, async (stage) =>
+        update(record.id, { processing_stage: stage }),
+      )
+      await update(record.id, {
+        document_id: documentId,
+        status: 'APPROVED',
+        processing_stage: 'RETRIEVAL_READY',
+        completed_at: new Date(),
+      })
+      return
+    }
     if (record.kind === 'TEXTBOOK_CATALOG') {
       const result = await resolveTextbookCatalog(db, record, {
         onProgress: async (count) =>
@@ -274,17 +287,67 @@ export async function runJob(job) {
       error_message: message,
       completed_at: new Date(),
     })
+    if (record.kind === 'MATERIAL')
+      await db
+        .update(k.resourceFiles)
+        .set({
+          status: 'FAILED',
+          error_message: message,
+          updated_at: new Date(),
+        })
+        .where(eq(k.resourceFiles.id, record.criteria.fileId))
     throw new Error(message)
   }
 }
 const worker = new Worker(queueName, runJob, {
   connection,
   concurrency: 1,
-  limiter: { max: 4, duration: 60000 },
+  limiter: { max: 60, duration: 60000 },
   maxStalledCount: 1,
 })
 const recoveryQueue = new Queue(queueName, { connection })
 recoveryQueue.on('error', () => {})
+async function recordFailure(job, message) {
+  log.warn({ jobId: job?.data?.id }, message)
+  if (!job?.data?.id) return
+  try {
+    const [record] = await db
+      .select()
+      .from(k.ingestionJobs)
+      .where(eq(k.ingestionJobs.id, job.data.id))
+    // BullMQ can fail a stalled job without invoking runJob's catch block.
+    if (!record || ['APPROVED', 'REJECTED', 'FAILED'].includes(record.status))
+      return
+    const error =
+      'Processing was interrupted. Retry this job to continue from saved progress.'
+    await update(record.id, {
+      status: 'FAILED',
+      processing_stage: 'FAILED',
+      error_message: error,
+      completed_at: new Date(),
+    })
+    if (record.kind === 'MATERIAL')
+      await db
+        .update(k.resourceFiles)
+        .set({ status: 'FAILED', error_message: error, updated_at: new Date() })
+        .where(eq(k.resourceFiles.id, record.criteria.fileId))
+  } catch {
+    /* The durable job remains available for recovery after an outage. */
+  }
+}
+// Separate single-slot lanes: a slow local embedding batch cannot stop PDF
+// acquisition, while neither parsing nor embedding fans out unboundedly.
+const indexQueue = new Queue(`${queueName}-index`, { connection })
+indexQueue.on('error', () => {})
+const indexWorker = new Worker(`${queueName}-index`, runJob, {
+  connection,
+  concurrency: 1,
+  maxStalledCount: 1,
+})
+indexWorker.on('error', () => log.warn('Knowledge index queue is unavailable'))
+indexWorker.on('failed', (job) => {
+  void recordFailure(job, 'Knowledge indexing failed')
+})
 let recovering = false
 async function recoverPending() {
   if (recovering) return
@@ -293,14 +356,32 @@ async function recoverPending() {
     const pending = await db
       .select()
       .from(k.ingestionJobs)
-      .where(eq(k.ingestionJobs.status, 'PENDING'))
+      .where(
+        and(
+          eq(k.ingestionJobs.status, 'PENDING'),
+          ne(k.ingestionJobs.kind, 'INDEX'),
+        ),
+      )
+      .orderBy(k.ingestionJobs.created_at)
       .limit(20)
-    for (const record of pending)
-      await recoveryQueue.add(
+    const indexing = await db
+      .select()
+      .from(k.ingestionJobs)
+      .where(
+        and(
+          eq(k.ingestionJobs.status, 'PENDING'),
+          eq(k.ingestionJobs.kind, 'INDEX'),
+        ),
+      )
+      .orderBy(k.ingestionJobs.created_at)
+      .limit(10)
+    for (const record of [...pending, ...indexing])
+      await (record.kind === 'INDEX' ? indexQueue : recoveryQueue).add(
         record.kind,
         { id: record.id },
         {
           jobId: record.id,
+          priority: record.kind === 'INDEX' ? 20 : 10,
           attempts: 3,
           backoff: { type: 'exponential', delay: 3000 },
           removeOnComplete: 100,
@@ -318,9 +399,9 @@ async function recoverPending() {
 }
 const recoveryTimer = setInterval(recoverPending, 30000)
 await recoverPending()
-worker.on('failed', (job) =>
-  log.warn({ jobId: job?.data?.id }, 'Knowledge job failed'),
-)
+worker.on('failed', (job) => {
+  void recordFailure(job, 'Knowledge job failed')
+})
 worker.on('completed', (job) =>
   log.info({ jobId: job.data.id }, 'Knowledge job completed'),
 )
@@ -329,6 +410,8 @@ for (const signal of ['SIGINT', 'SIGTERM'])
   process.once(signal, async () => {
     clearInterval(recoveryTimer)
     await worker.close()
+    await indexWorker.close()
+    await indexQueue.close()
     await recoveryQueue.close()
     connection.disconnect()
     await client.end()

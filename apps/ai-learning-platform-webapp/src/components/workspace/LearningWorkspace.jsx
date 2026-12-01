@@ -121,6 +121,9 @@ export default function LearningWorkspace({
           activeConversation={chat.activeConversation}
           draft={chat.draft}
           onDraftChange={chat.setDraft}
+          attachments={chat.attachments}
+          onAttachFiles={chat.attachFiles}
+          onRemoveAttachment={chat.removeAttachment}
           onSubmit={chat.submitMessage}
           inputRef={chat.inputRef}
           onFocusInput={chat.focusInput}

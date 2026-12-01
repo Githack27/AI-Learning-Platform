@@ -1,5 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
+import { streamChat } from '../../lib/chatStream.js'
+import {
+  MAX_ATTACHMENTS_PER_MESSAGE,
+  validateAttachmentFile,
+} from './attachmentSecurity.js'
 const dateLabel = (date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
     new Date(date || Date.now()),
@@ -8,6 +13,7 @@ export function useChatState(configuration) {
   const [conversations, setConversations] = useState([]),
     [activeId, setActiveId] = useState(null),
     [draft, setDraft] = useState(''),
+    [attachments, setAttachments] = useState([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [contextLimit, setContextLimit] = useState(false)
@@ -15,7 +21,9 @@ export function useChatState(configuration) {
     activeRef = useRef(null),
     loadingId = useRef(0),
     inFlight = useRef(false),
-    retry = useRef(null)
+    retry = useRef(null),
+    pendingRequest = useRef(null)
+  useEffect(() => () => pendingRequest.current?.abort(), [])
   const activeConversation =
     conversations.find((item) => item.id === activeId) || null
   useEffect(() => {
@@ -44,12 +52,85 @@ export function useChatState(configuration) {
     }
   }, [])
   const focusInput = () => inputRef.current?.focus()
+  const removeAttachment = (localId) => {
+    setAttachments((rows) => rows.filter((item) => item.localId !== localId))
+  }
+  const attachFiles = async (fileList) => {
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    setError('')
+    let currentCount = attachments.length
+    for (const file of files) {
+      if (currentCount >= MAX_ATTACHMENTS_PER_MESSAGE) {
+        setError(
+          `You can attach up to ${MAX_ATTACHMENTS_PER_MESSAGE} files per message.`,
+        )
+        break
+      }
+      const checked = await validateAttachmentFile(file)
+      if (!checked.ok) {
+        setError(checked.error)
+        continue
+      }
+      const localId = crypto.randomUUID()
+      currentCount++
+      setAttachments((rows) => [
+        ...rows,
+        {
+          localId,
+          id: null,
+          name: file.name,
+          size: file.size,
+          status: 'uploading',
+        },
+      ])
+      try {
+        const response = await fetch('/api/assistant/attachments', {
+          method: 'POST',
+          credentials: 'same-origin',
+          signal: AbortSignal.timeout(120000),
+          headers: {
+            'X-CSRF-Protection': '1',
+            'Content-Type': 'application/octet-stream',
+            'X-Attachment-Name': encodeURIComponent(file.name),
+            'X-Attachment-Mime': checked.mime,
+          },
+          body: file,
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) {
+          throw new Error(
+            data.message || `Unable to attach ${file.name}. Please try again.`,
+          )
+        }
+        setAttachments((rows) =>
+          rows.map((item) =>
+            item.localId === localId
+              ? {
+                  ...item,
+                  id: data.id,
+                  name: data.name || file.name,
+                  size: data.size ?? file.size,
+                  status: 'ready',
+                }
+              : item,
+          ),
+        )
+      } catch (uploadError) {
+        setAttachments((rows) =>
+          rows.filter((item) => item.localId !== localId),
+        )
+        setError(uploadError.message)
+      }
+    }
+  }
   const startNewConversation = () => {
     if (inFlight.current) return
     loadingId.current++
     activeRef.current = null
     setActiveId(null)
     setDraft('')
+    setAttachments([])
     setError('')
     retry.current = null
     requestAnimationFrame(focusInput)
@@ -59,6 +140,7 @@ export function useChatState(configuration) {
     const ticket = ++loadingId.current
     activeRef.current = id
     setActiveId(id)
+    setAttachments([])
     setConversations((rows) =>
       rows.map((row) => (row.id === id ? row : { ...row, messages: [] })),
     )
@@ -75,7 +157,19 @@ export function useChatState(configuration) {
   }
   const submitMessage = async (event) => {
     event?.preventDefault()
-    const message = draft.trim()
+    if (attachments.some((item) => item.status === 'uploading')) {
+      setError('Wait for attached files to finish uploading.')
+      return
+    }
+    const readyAttachments = attachments.filter(
+      (item) => item.status === 'ready' && item.id,
+    )
+    const rawDraft = draft.trim()
+    const message =
+      rawDraft ||
+      (readyAttachments.length
+        ? 'Please read and explain the attached file(s).'
+        : '')
     if (!message || inFlight.current) return
     if (!configuration?.settings.model) {
       setError('Choose your provider and model using the settings icon above.')
@@ -85,17 +179,31 @@ export function useChatState(configuration) {
     setBusy(true)
     setError('')
     loadingId.current++
+    const attachmentIds = readyAttachments.map((item) => item.id),
+      attachedSnapshot = readyAttachments.map(({ id, name, size }) => ({
+        id,
+        name,
+        size,
+      }))
     const conversationId = activeRef.current,
+      attachmentSignature = attachmentIds.join(','),
       requestId =
         retry.current?.message === message &&
-        retry.current?.conversationId === conversationId
+        retry.current?.conversationId === conversationId &&
+        retry.current?.attachmentSignature === attachmentSignature
           ? retry.current.requestId
           : crypto.randomUUID()
     const localId = conversationId || 'pending-' + requestId,
-      userMessage = { id: requestId + '-user', role: 'user', content: message }
+      userMessage = {
+        id: requestId + '-user',
+        role: 'user',
+        content: message,
+        ...(attachedSnapshot.length ? { attachments: attachedSnapshot } : {}),
+      }
     activeRef.current = localId
     setActiveId(localId)
     setDraft('')
+    setAttachments([])
     setConversations((rows) =>
       conversationId
         ? rows.map((row) =>
@@ -113,16 +221,55 @@ export function useChatState(configuration) {
             ...rows,
           ].slice(0, 50),
     )
+    const controller = new AbortController()
+    pendingRequest.current = controller
+    const assistantId = requestId + '-assistant'
+    let streamedText = '',
+      updateTimer = null
+    const publish = () => {
+      updateTimer = null
+      const streamingMessage = {
+        id: assistantId,
+        role: 'assistant',
+        content: streamedText,
+        streaming: true,
+      }
+      setConversations((rows) =>
+        rows.map((row) => {
+          if (row.id !== localId) return row
+          const exists = row.messages.some((msg) => msg.id === assistantId)
+          return {
+            ...row,
+            messages: exists
+              ? row.messages.map((msg) =>
+                  msg.id === assistantId ? streamingMessage : msg,
+                )
+              : [...row.messages, streamingMessage],
+          }
+        }),
+      )
+    }
     try {
-      const result = await api('/assistant/chat', {
-        method: 'POST',
+      const result = await streamChat({
         body: {
           requestId,
           message,
           ...(conversationId ? { conversationId } : {}),
+          ...(attachmentIds.length ? { attachmentIds } : {}),
         },
-        signal: AbortSignal.timeout(115000),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(115000),
+        ]),
+        onDelta(text) {
+          const first = !streamedText
+          streamedText += text
+          // Show the first chunk immediately; batch subsequent Markdown work.
+          if (first) publish()
+          else if (updateTimer === null) updateTimer = setTimeout(publish, 50)
+        },
       })
+      clearTimeout(updateTimer)
       const assistantMessage = {
         repliedAt: new Date().toISOString(),
         ...result.message,
@@ -133,7 +280,10 @@ export function useChatState(configuration) {
             ? {
                 ...row,
                 id: result.conversationId,
-                messages: [...row.messages, assistantMessage].slice(-100),
+                messages: [
+                  ...row.messages.filter((msg) => msg.id !== assistantId),
+                  assistantMessage,
+                ].slice(-100),
                 compactedAt: null,
               }
             : row,
@@ -143,9 +293,15 @@ export function useChatState(configuration) {
       setActiveId(result.conversationId)
       retry.current = null
     } catch (e) {
-      setError(e.message)
+      clearTimeout(updateTimer)
+      setError(
+        e.name === 'TimeoutError' || e.name === 'AbortError'
+          ? 'The response was interrupted. Please retry your message.'
+          : e.message,
+      )
       setContextLimit(!!e.fields?.contextLimit)
-      setDraft(message)
+      setDraft(rawDraft)
+      setAttachments(readyAttachments)
       setConversations((rows) =>
         conversationId
           ? rows.map((row) =>
@@ -153,7 +309,8 @@ export function useChatState(configuration) {
                 ? {
                     ...row,
                     messages: row.messages.filter(
-                      (msg) => msg.id !== userMessage.id,
+                      (msg) =>
+                        msg.id !== userMessage.id && msg.id !== assistantId,
                     ),
                   }
                 : row,
@@ -162,8 +319,15 @@ export function useChatState(configuration) {
       )
       activeRef.current = conversationId
       setActiveId(conversationId)
-      retry.current = { message, conversationId, requestId }
+      retry.current = {
+        message,
+        conversationId,
+        attachmentSignature,
+        requestId,
+      }
     } finally {
+      clearTimeout(updateTimer)
+      pendingRequest.current = null
       inFlight.current = false
       setBusy(false)
     }
@@ -202,6 +366,9 @@ export function useChatState(configuration) {
     activeConversation,
     draft,
     setDraft,
+    attachments,
+    attachFiles,
+    removeAttachment,
     inputRef,
     focusInput,
     startNewConversation,

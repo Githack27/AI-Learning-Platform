@@ -309,6 +309,35 @@ export async function main(argv = process.argv.slice(2)) {
       '--wait-timeout',
       '360',
     ])
+    if (
+      !mode.core &&
+      (env.KNOWLEDGE_EMBEDDING_MODEL || 'local-embedding') === 'local-embedding'
+    ) {
+      const embedding = (
+        env.OLLAMA_EMBEDDING_MODEL || 'ollama/nomic-embed-text'
+      ).replace(/^ollama\//, '')
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(embedding))
+        throw new Error('Invalid Ollama embedding model name.')
+      try {
+        await run(
+          'docker',
+          [
+            ...composeArgs(mode),
+            'exec',
+            '-T',
+            'ollama',
+            'ollama',
+            'show',
+            embedding,
+          ],
+          {},
+          { capture: true },
+        )
+      } catch {
+        console.log('Installing the local textbook embedding model.')
+        await compose(['exec', '-T', 'ollama', 'ollama', 'pull', embedding])
+      }
+    }
     await cleanupProject({ images: false })
     console.log(
       `Platform ready at ${env.APP_ORIGIN}. Use npm run logs to follow logs; npm run stop preserves data.`,

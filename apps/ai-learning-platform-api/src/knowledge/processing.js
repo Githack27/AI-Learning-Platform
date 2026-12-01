@@ -27,10 +27,11 @@ export async function extractDocument(bytes, mime) {
       method: 'POST',
       signal: AbortSignal.timeout(65000),
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/octet-stream',
+        'X-Document-Mime': mime,
         Authorization: `Bearer ${process.env.KNOWLEDGE_INTERNAL_TOKEN}`,
       },
-      body: JSON.stringify({ mime, content: bytes.toString('base64') }),
+      body: bytes,
     },
   )
   if (!response.ok)

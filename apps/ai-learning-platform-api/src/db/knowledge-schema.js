@@ -287,6 +287,43 @@ export const textbookCatalogs = pgTable('textbook_catalogs', {
   error_message: text(),
   updated_at: created(),
 })
+export const resourceFiles = pgTable(
+  'resource_files',
+  {
+    id: id(),
+    resource_id: uuid()
+      .notNull()
+      .references(() => learningResources.id, { onDelete: 'cascade' }),
+    source_url: text().notNull(),
+    position: integer().notNull(),
+    title: text().notNull(),
+    document_id: uuid().references(() => sourceDocuments.id),
+    job_id: uuid().references(() => ingestionJobs.id),
+    status: text().notNull().default('PENDING'),
+    error_message: text(),
+    updated_at: created(),
+  },
+  (t) => [
+    uniqueIndex('resource_files_resource_id_source_url_key').on(
+      t.resource_id,
+      t.source_url,
+    ),
+    uniqueIndex('resource_files_resource_id_position_key').on(
+      t.resource_id,
+      t.position,
+    ),
+    index('resource_files_document_idx').on(t.document_id),
+  ],
+)
+export const documentDigests = pgTable('document_digests', {
+  document_id: uuid()
+    .primaryKey()
+    .references(() => sourceDocuments.id, { onDelete: 'cascade' }),
+  checksum: text().notNull(),
+  overview: text().notNull(),
+  coverage: jsonb().notNull(),
+  created_at: created(),
+})
 export const resourceTopicMappings = pgTable(
   'resource_topic_mappings',
   {

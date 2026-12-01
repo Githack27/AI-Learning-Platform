@@ -43,19 +43,25 @@ async def extract_knowledge(request: Request):
     secret = os.environ.get('KNOWLEDGE_INTERNAL_TOKEN', '')
     if not secret or not hmac.compare_digest(request.headers.get('authorization', ''), f'Bearer {secret}'):
         return JSONResponse({'message': 'Not authorized.'}, status_code=401)
+    content_type = request.headers.get('content-type', '').split(';')[0].strip().lower()
+    binary_mime = request.headers.get('x-document-mime', '').split(';')[0].strip().lower()
+    max_bytes = 100 * 1024 * 1024 if content_type == 'application/octet-stream' else 29 * 1024 * 1024
     async with extract_semaphore:
         data = bytearray()
         try:
-            async with asyncio.timeout(30):
+            async with asyncio.timeout(45):
                 async for part in request.stream():
                     data.extend(part)
-                    if len(data) > 29 * 1024 * 1024:
+                    if len(data) > max_bytes:
                         return JSONResponse({'message': 'Document too large.'}, status_code=413)
         except TimeoutError:
             return JSONResponse({'message': 'Document upload timed out.'}, status_code=408)
-        process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'app.extractor', stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        cmd = [sys.executable, '-m', 'app.extractor']
+        if content_type == 'application/octet-stream' and binary_mime:
+            cmd.extend(['--mime', binary_mime])
+        process = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
         try:
-            stdout, _ = await asyncio.wait_for(process.communicate(bytes(data)), timeout=45)
+            stdout, _ = await asyncio.wait_for(process.communicate(bytes(data)), timeout=60)
             if process.returncode != 0:
                 return JSONResponse({'message': 'Document extraction failed.'}, status_code=422)
             return JSONResponse(json.loads(stdout))

@@ -2,6 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import * as k from '../db/knowledge-schema.js'
 import { criteriaKey } from './providers.js'
 import { resolvePublisher } from './publishers.js'
+import { ensureResourceFiles } from './materials.js'
 
 export const textbookScope = (criteria) => ({
   country: 'IN',
@@ -181,6 +182,7 @@ export async function resolveTextbookCatalog(
             })
             .returning()
           count++
+          await ensureResourceFiles(db, resource, job.requested_by)
           await db
             .update(k.textbookCatalogs)
             .set({ resource_count: count, updated_at: new Date() })

@@ -127,11 +127,15 @@ export async function safeFetch(
     allowedHosts,
     timeout = 20000,
     range,
+    ifRange,
     prefixBytes,
+    signal: externalSignal,
   } = {},
 ) {
   let url = normalizeUrl(value)
-  const signal = AbortSignal.timeout(timeout)
+  const signal = externalSignal
+    ? AbortSignal.any([externalSignal, AbortSignal.timeout(timeout)])
+    : AbortSignal.timeout(timeout)
   for (let redirects = 0; redirects <= 4; redirects++) {
     const parsed = new URL(url)
     if (allowedHosts && !matchesHost(parsed.hostname, allowedHosts))
@@ -144,7 +148,8 @@ export async function safeFetch(
       signal,
       headers: {
         'User-Agent': 'LearningPlatformKnowledge/1.0',
-        ...(range ? { Range: range } : {}),
+        ...(range ? { Range: range, 'Accept-Encoding': 'identity' } : {}),
+        ...(ifRange ? { 'If-Range': ifRange } : {}),
         Accept:
           'application/pdf,text/html,text/plain,application/vnd.openxmlformats-officedocument.*',
       },
@@ -200,6 +205,8 @@ export async function safeFetch(
       bytes: Buffer.concat(chunks),
       mime: (response.headers.get('content-type') || '').split(';')[0].trim(),
       contentRange: response.headers.get('content-range'),
+      etag: response.headers.get('etag'),
+      lastModified: response.headers.get('last-modified'),
     }
   }
   throw new Error('Too many source redirects.')
