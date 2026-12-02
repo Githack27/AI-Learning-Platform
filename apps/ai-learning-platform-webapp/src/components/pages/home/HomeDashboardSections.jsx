@@ -216,6 +216,7 @@ function PanelHeader({ dotClass, title, count, actionLabel, onAction }) {
 }
 
 export function DashboardActivityDock({
+  userId,
   pendingTasks = [],
   pendingAssessments = [],
   unsavedNote = null,
@@ -234,7 +235,7 @@ export function DashboardActivityDock({
 
   function handleDraftChange(field, value) {
     const base = unsavedNote ?? createBlankNote()
-    persistUnsavedNote({ ...base, [field]: value })
+    persistUnsavedNote({ ...base, [field]: value }, userId)
   }
 
   return (
@@ -344,7 +345,9 @@ export function DashboardActivityDock({
             <input
               type="text"
               value={draftTitle}
-              onChange={(event) => handleDraftChange('title', event.target.value)}
+              onChange={(event) =>
+                handleDraftChange('title', event.target.value)
+              }
               placeholder="Title"
               aria-label="Unsaved note title"
               className="mt-2.5 w-full border-b border-amber-200/70 bg-transparent pb-1 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
@@ -365,7 +368,7 @@ export function DashboardActivityDock({
             <div className="mt-2 flex items-center justify-between border-t border-amber-200/60 pt-2 text-[11px]">
               <button
                 type="button"
-                onClick={clearUnsavedNote}
+                onClick={() => clearUnsavedNote(userId)}
                 className="font-medium text-slate-500 hover:text-slate-900"
               >
                 Discard

@@ -12,6 +12,7 @@ COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node drizzle ./drizzle
+RUN mkdir -p /app/data/notes && chown node:node /app/data/notes
 USER node
 EXPOSE 3000
 CMD ["node", "src/server.js"]

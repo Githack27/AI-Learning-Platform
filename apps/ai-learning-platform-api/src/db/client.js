@@ -1,5 +1,7 @@
 import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
+import * as memorySchema from './memory-schema.js'
+import * as notesSchema from './notes-schema.js'
 import * as schema from './schema.js'
 import * as knowledgeSchema from './knowledge-schema.js'
 import * as assistantSchema from './assistant-schema.js'
@@ -30,6 +32,8 @@ export function connectDatabase(url = process.env.DATABASE_URL, options = {}) {
         ...puzzleSchema,
         ...homeworkSchema,
         ...assessmentSchema,
+        ...memorySchema,
+        ...notesSchema,
       },
     }),
     client,

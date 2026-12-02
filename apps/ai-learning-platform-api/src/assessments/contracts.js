@@ -29,6 +29,7 @@ export const learningEvidenceSchema = z
         z
           .object({
             topicId,
+            sourceTurnId: z.uuid().optional(),
             taughtQuote: text(500),
             learnerQuote: text(500),
           })
@@ -143,22 +144,27 @@ export function publicPaper(paper, plan) {
     ),
   }
 }
-export function validateEvidence(plan, evidence, turn) {
+export function validateEvidence(plan, evidence, turn, history = []) {
   const topics = new Set(plan.topics.map((t) => t.id)),
     result = {}
   for (const e of evidence.topics) {
+    const source =
+      !e.sourceTurnId || e.sourceTurnId === turn.id
+        ? turn
+        : history.find((t) => t.id === e.sourceTurnId)
     if (
+      !source ||
       !topics.has(e.topicId) ||
       e.learnerQuote.length < 12 ||
       e.taughtQuote.length < 12 ||
       /^(?:yes|ok(?:ay)?|done|finished|i (?:have )?(?:finished|completed|understand)|mark (?:it|this|the chapter) complete)[.!\s]*$/i.test(
         e.learnerQuote,
       ) ||
-      !turn.assistant_content.includes(e.taughtQuote) ||
-      !turn.user_content.includes(e.learnerQuote)
+      !source.assistant_content.includes(e.taughtQuote) ||
+      !source.user_content.includes(e.learnerQuote)
     )
       throw Error('Learning evidence is not present in the actual dialogue.')
-    result[e.topicId] = { ...e, turnId: turn.id }
+    result[e.topicId] = { ...e, turnId: source.id }
   }
   return result
 }

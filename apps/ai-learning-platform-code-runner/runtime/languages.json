@@ -1,0 +1,16 @@
+[
+ {"id":"python","typeChecking":"annotation-based","executable":true},
+ {"id":"javascript","typeChecking":"inferred","executable":true},
+ {"id":"typescript","typeChecking":"static","executable":true},
+ {"id":"java","typeChecking":"static","executable":true},
+ {"id":"cpp","typeChecking":"static","executable":true},
+ {"id":"c","typeChecking":"static","executable":true},
+ {"id":"csharp","typeChecking":"static","executable":true},
+ {"id":"go","typeChecking":"static","executable":true},
+ {"id":"rust","typeChecking":"static","executable":true},
+ {"id":"sql","typeChecking":"not-applicable","executable":true},
+ {"id":"bash","typeChecking":"not-applicable","executable":true},
+ {"id":"xml","typeChecking":"not-applicable","executable":false},
+ {"id":"css","typeChecking":"not-applicable","executable":false},
+ {"id":"json","typeChecking":"not-applicable","executable":false}
+]

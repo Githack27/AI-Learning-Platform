@@ -70,6 +70,7 @@ export const IMPLEMENTED_TILE_IDS = new Set([
   'syllabus',
   'tasks',
   'assessments',
+  'code-editor',
   'notes',
   'profile',
   'daily-puzzle',

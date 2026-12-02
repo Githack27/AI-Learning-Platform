@@ -125,7 +125,7 @@ export default function HomePage({
   pendingReplies = [],
 }) {
   const [today] = useState(() => new Date())
-  const live = useHomeDashboard()
+  const live = useHomeDashboard(user.id)
   const todayKey = WEEKDAY_KEYS[today.getDay()]
 
   return (
@@ -178,6 +178,7 @@ export default function HomePage({
         </div>
 
         <DashboardActivityDock
+          userId={user.id}
           pendingTasks={live.pendingTasks}
           pendingAssessments={live.pendingAssessments}
           unsavedNote={live.unsavedNote}

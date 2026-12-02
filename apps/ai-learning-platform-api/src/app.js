@@ -1,4 +1,7 @@
+import { startMemoryWorker } from './assistant/memory-worker.js'
 import Fastify from 'fastify'
+import { registerCodeRoutes } from './code/routes.js'
+import { registerNoteRoutes } from './notes/routes.js'
 import cookie from '@fastify/cookie'
 import rateLimit from '@fastify/rate-limit'
 import { sql } from 'drizzle-orm'
@@ -28,6 +31,8 @@ export function buildApp({
   attachmentExtractor,
   assessmentDocumentFetcher,
   assessmentStore,
+  codeFetcher,
+  notesStore,
   knowledgeQueueFactory,
   homeworkWorker = false,
   ...options
@@ -97,8 +102,18 @@ export function buildApp({
     // Register after the cookie and rate-limit plugins have installed their hooks.
     app.register(async (routes) => {
       registerLookupRoutes(routes, db)
+      registerNoteRoutes(routes, db, { store: notesStore })
+      registerCodeRoutes(routes, db, {
+        redis: rateLimitRedis,
+        fetcher: codeFetcher,
+      })
       registerAuthRoutes(routes, db, { production: secureCookies, authLimit })
       registerPuzzleRoutes(routes, db, { redis: rateLimitRedis })
+      if (homeworkWorker)
+        startMemoryWorker(routes, db, {
+          fetcher: assistantFetcher,
+          cache: assistantCache(rateLimitRedis),
+        })
       registerAssessmentRoutes(routes, db, {
         fetcher: assessmentDocumentFetcher,
         store: assessmentStore,

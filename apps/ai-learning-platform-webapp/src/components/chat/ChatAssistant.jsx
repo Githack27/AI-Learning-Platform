@@ -91,6 +91,7 @@ export default function ChatAssistant({
   const logRef = useRef(null)
   const followResponse = useRef(true)
   const previousConversation = useRef(null)
+  const focusedMessage = useRef(null)
   const resolvedInputRef = inputRef || localInputRef
   const hasUploading = attachments.some((item) => item.status === 'uploading')
   const hasReadyAttachments = attachments.some(
@@ -135,13 +136,32 @@ export default function ChatAssistant({
       followResponse.current = true
     }
     const log = logRef.current
+    const focus = activeConversation?.focusedTurnId
+    if (log && focus && focusedMessage.current !== focus) {
+      const message = log.querySelector(
+        `[data-message-id="${focus}-assistant"]`,
+      )
+      if (message) {
+        log.scrollTop +=
+          message.getBoundingClientRect().top -
+          log.getBoundingClientRect().top -
+          20
+        focusedMessage.current = focus
+        followResponse.current = false
+        return
+      }
+    }
     if (
       log &&
       (followResponse.current ||
         activeConversation?.messages.at(-1)?.role === 'user')
     )
       log.scrollTop = log.scrollHeight
-  }, [activeConversation?.id, activeConversation?.messages])
+  }, [
+    activeConversation?.id,
+    activeConversation?.messages,
+    activeConversation?.focusedTurnId,
+  ])
   const settings = configuration?.settings
   const latest = activeConversation?.messages
     .filter((message) => message.role === 'assistant' && !message.streaming)
@@ -207,6 +227,7 @@ export default function ChatAssistant({
                 return (
                   <div
                     key={msg.id}
+                    data-message-id={msg.id}
                     className={`flex flex-col ${
                       isUser ? 'items-end' : 'items-start'
                     }`}

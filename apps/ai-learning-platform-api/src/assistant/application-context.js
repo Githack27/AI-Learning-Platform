@@ -1,3 +1,4 @@
+import { learningHistory } from './learning-history.js'
 import { assessmentContext } from '../assessments/service.js'
 import { and, or, eq, ne, inArray, desc, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -13,6 +14,7 @@ import { getSettings } from './settings.js'
 import { dailyPuzzleState } from '../puzzles/service.js'
 import { taskOverview, reviewContext } from '../homework/service.js'
 import { reviewForContext } from '../homework/format.js'
+import { notesContext } from '../notes/service.js'
 
 // Navigation hints are IDs/filters, never client-supplied page text or identity.
 export const workspaceSchema = z
@@ -25,8 +27,11 @@ export const workspaceSchema = z
       'daily-puzzle',
       'tasks',
       'assessments',
+      'code-editor',
+      'notes',
     ]),
     taskId: z.uuid().optional(),
+    noteId: z.uuid().optional(),
     assessmentId: z.uuid().optional(),
     syllabus: criteriaSchema.nullable().optional(),
     syllabusTab: z.enum(['all', ...resourceTypes]).optional(),
@@ -35,6 +40,18 @@ export const workspaceSchema = z
   .strict()
 
 const pages = [
+  {
+    id: 'notes',
+    title: 'Notes',
+    content:
+      'Student-owned plain text notes by default, or Markdown with editable source and rendered preview. Save note or Ctrl+S saves title, topic and raw text as .txt/.md in application storage. Only saved notes are visible to the tutor; browser drafts are not saved notes. Notes are optional study aids, not evidence of mastery.',
+  },
+  {
+    id: 'code-editor',
+    title: 'Code Editor',
+    content:
+      'Code Studio has language-aware indentation and bracket handling. Check validates syntax and applicable types in the backend. Run compiles/interprets in a dedicated, network-restricted worker; code receives no app credentials. Python checks annotations, JavaScript checks inferred types, HTML/CSS are validated, and SQL runs in an isolated in-memory SQLite database. Program input comes from stdin. Compiler diagnostics link to source lines. Ask assistant sends selected code in the learner message.',
+  },
   {
     id: 'assessments',
     title: 'Assessments',
@@ -78,7 +95,7 @@ const pages = [
       'Open using the gear at the top right of the left panel. Connect providers, refresh models, select a model, set custom instructions, configure Tavily and private-document retrieval.',
   },
 ]
-const upcoming = ['Exams', 'Quiz', 'Code Editor']
+const upcoming = ['Exams', 'Quiz']
 const total = sql`count(*) over()`
 const list = (rows) => ({
   items: rows.map(({ total: _total, ...row }) => row),
@@ -285,6 +302,8 @@ export async function applicationContext(
     tasks,
     homeworkReview,
     assessmentState,
+    learned,
+    savedNotes,
   ] = await Promise.all([
     getSettings(db, session.user.id),
     syllabusPage(db, session, workspace),
@@ -311,6 +330,11 @@ export async function applicationContext(
       id: workspace?.assessmentId,
       query,
     }),
+    learningHistory(db, session.user.id, session, query),
+    notesContext(db, session.user.id, {
+      query,
+      noteId: workspace?.page === 'notes' ? workspace.noteId : undefined,
+    }),
   ])
   const state = {
     readAt: new Date().toISOString(),
@@ -332,6 +356,8 @@ export async function applicationContext(
         'Daily Puzzle',
         'Tasks',
         'Assessments',
+        'Notes',
+        'Code Editor',
       ],
       comingSoon: upcoming,
       chat: 'The left assistant panel stays available on every page. Chat history menu starts or reopens conversations. The composer model picker switches models; the context bar shows LiteLLM usage/spend and offers compaction at the context limit.',
@@ -340,6 +366,8 @@ export async function applicationContext(
     dailyPuzzle,
     tasks,
     assessments: assessmentState,
+    learningHistory: learned,
+    notes: savedNotes,
     homeworkReview: reviewForContext(homeworkReview, query),
     settings: {
       selectedProvider: settings.provider,
@@ -378,6 +406,10 @@ export function trimApplicationContext(context) {
   if (!context) return false
   const lists = [
     context.tasks,
+    context.notes,
+    ...Object.values(context.learningHistory || {}).filter((value) =>
+      Array.isArray(value?.items),
+    ),
     context.assessments,
     context.assessments?.chapters,
     context.syllabus.resources,

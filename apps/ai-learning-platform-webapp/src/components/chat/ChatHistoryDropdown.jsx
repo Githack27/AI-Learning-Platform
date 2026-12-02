@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../../lib/api.js'
 import { useDismissOnOutside } from '../ui/useDismissOnOutside.js'
 
 function HistoryIcon({ name, size = 15 }) {
@@ -50,6 +51,9 @@ export default function ChatHistoryDropdown({
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState([])
+  const [searching, setSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
   const rootRef = useRef(null)
   const searchRef = useRef(null)
 
@@ -57,11 +61,41 @@ export default function ChatHistoryDropdown({
   useDismissOnOutside(open, close, [rootRef])
 
   const normalizedQuery = query.trim().toLowerCase()
-  const filtered = normalizedQuery
-    ? conversations.filter((item) =>
-        item.title.toLowerCase().includes(normalizedQuery),
-      )
-    : conversations
+  const filtered = normalizedQuery ? matches : conversations
+  useEffect(() => {
+    if (!open || !normalizedQuery) return
+    let live = true
+    const abort = new AbortController()
+    const timer = setTimeout(async () => {
+      setSearching(true)
+      setSearchError('')
+      try {
+        const rows = await api(
+          '/assistant/conversations/search?q=' +
+            encodeURIComponent(normalizedQuery),
+          {
+            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
+          },
+        )
+        if (live)
+          setMatches(
+            rows.map((row) => ({
+              ...row,
+              dateLabel: new Date(row.updatedAt).toLocaleDateString('en-IN'),
+            })),
+          )
+      } catch (error) {
+        if (live) setSearchError(error.message)
+      } finally {
+        if (live) setSearching(false)
+      }
+    }, 350)
+    return () => {
+      live = false
+      clearTimeout(timer)
+      abort.abort()
+    }
+  }, [open, normalizedQuery])
 
   const toggleMenu = () => {
     setOpen((prev) => {
@@ -129,9 +163,12 @@ export default function ChatHistoryDropdown({
                 type="search"
                 className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
                 aria-label="Search conversations"
-                placeholder="Search conversations"
+                placeholder="Search titles or messages"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setMatches([])
+                }}
               />
             </div>
 
@@ -139,7 +176,15 @@ export default function ChatHistoryDropdown({
               className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
               aria-label="Conversations"
             >
-              {conversations.length === 0 ? (
+              {normalizedQuery && searching ? (
+                <p role="status" className="px-2 py-4 text-xs text-slate-500">
+                  Searching saved conversations...
+                </p>
+              ) : searchError && normalizedQuery ? (
+                <p role="alert" className="px-2 py-4 text-xs text-rose-700">
+                  {searchError}
+                </p>
+              ) : !normalizedQuery && conversations.length === 0 ? (
                 <p className="m-0 px-2 py-4 text-center text-xs text-slate-500">
                   No conversations yet.
                 </p>

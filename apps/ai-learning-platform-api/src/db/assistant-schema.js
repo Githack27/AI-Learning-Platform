@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   pgTable,
   uuid,
@@ -8,9 +9,11 @@ import {
   primaryKey,
   index,
   boolean,
+  customType,
 } from 'drizzle-orm/pg-core'
 import { users } from './schema.js'
 import { sourceDocuments } from './knowledge-schema.js'
+const tsvector = customType({ dataType: () => 'tsvector' })
 const created = () => timestamp({ withTimezone: true }).notNull().defaultNow()
 export const assistantSettings = pgTable('assistant_settings', {
   user_id: uuid()
@@ -46,12 +49,16 @@ export const chatConversations = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     title: text().notNull(),
+    search_vector: tsvector().generatedAlwaysAs(
+      sql`to_tsvector('english',title)`,
+    ),
     memory: jsonb(),
     compacting: boolean().notNull().default(false),
     created_at: created(),
     updated_at: created(),
   },
   (t) => [
+    index('chat_conversations_title_search').using('gin', t.search_vector),
     index('chat_conversations_owner_updated_idx').on(t.user_id, t.updated_at),
   ],
 )
@@ -72,8 +79,17 @@ export const chatTurns = pgTable(
     citations: jsonb().notNull().default([]),
     created_at: created(),
     completed_at: timestamp({ withTimezone: true }),
+    search_vector: tsvector().generatedAlwaysAs(
+      sql`to_tsvector('english',coalesce(user_content,'') || ' ' || coalesce(assistant_content,''))`,
+    ),
   },
   (t) => [
+    index('chat_turns_recall_search')
+      .using('gin', t.search_vector)
+      .where(sql`${t.status}='COMPLETE'`),
+    index('chat_turns_complete_cursor')
+      .on(t.conversation_id, t.created_at, t.id)
+      .where(sql`${t.status}='COMPLETE'`),
     index('chat_turns_conversation_created_idx').on(
       t.conversation_id,
       t.created_at,

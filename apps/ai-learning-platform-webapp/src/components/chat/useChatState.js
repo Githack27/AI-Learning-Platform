@@ -83,19 +83,19 @@ export function useChatState(configuration, workspace) {
     let active = true
     api('/assistant/conversations')
       .then((rows) => {
-        if (
-          active &&
-          !inFlight.current &&
-          !activeRef.current &&
-          Array.isArray(rows)
-        )
-          setConversations(
-            rows.map((row) => ({
-              ...row,
-              dateLabel: dateLabel(row.updatedAt),
-              messages: [],
-            })),
-          )
+        if (active && !inFlight.current && Array.isArray(rows))
+          setConversations((current) => [
+            ...new Map(
+              [
+                ...rows.map((row) => ({
+                  ...row,
+                  dateLabel: dateLabel(row.updatedAt),
+                  messages: [],
+                })),
+                ...current,
+              ].map((row) => [row.id, row]),
+            ).values(),
+          ])
       })
       .catch((e) => {
         if (active) setError(e.message)
@@ -182,32 +182,67 @@ export function useChatState(configuration, workspace) {
     loadingId.current++
     activeRef.current = null
     setActiveId(null)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('conversation')
+    url.searchParams.delete('turn')
+    window.history.replaceState(null, '', url)
     setDraft('')
     setAttachments([])
     setError('')
     retry.current = null
     requestAnimationFrame(focusInput)
   }
-  const selectConversation = async (id) => {
+  const selectConversation = async (id, turnId) => {
     if (inFlight.current) return
     const ticket = ++loadingId.current
     activeRef.current = id
     setActiveId(id)
     setAttachments([])
-    setConversations((rows) =>
-      rows.map((row) => (row.id === id ? row : { ...row, messages: [] })),
-    )
+    setConversations((rows) => {
+      const clean = rows.map((row) =>
+        row.id === id ? row : { ...row, messages: [] },
+      )
+      return clean.some((row) => row.id === id)
+        ? clean
+        : [...clean, { id, title: 'Loading conversation...', messages: [] }]
+    })
     setError('')
     try {
-      const data = await api('/assistant/conversations/' + id)
-      if (ticket === loadingId.current)
+      const data = await api(
+        '/assistant/conversations/' +
+          id +
+          (turnId ? '?turn=' + encodeURIComponent(turnId) : ''),
+      )
+      if (ticket === loadingId.current) {
         setConversations((rows) =>
-          rows.map((row) => (row.id === id ? { ...row, ...data } : row)),
+          rows.map((row) =>
+            row.id === id
+              ? { ...row, ...data, dateLabel: dateLabel(data.updatedAt) }
+              : row,
+          ),
         )
+        const url = new URL(window.location.href)
+        url.searchParams.set('conversation', id)
+        if (turnId) url.searchParams.set('turn', turnId)
+        else url.searchParams.delete('turn')
+        window.history.replaceState(null, '', url)
+      }
     } catch (e) {
       if (ticket === loadingId.current) setError(e.message)
     }
   }
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('conversation'),
+      turn = params.get('turn')
+    if (id && /^[a-f0-9-]{36}$/i.test(id))
+      selectConversation(
+        id,
+        turn && /^[a-f0-9-]{36}$/i.test(turn) ? turn : undefined,
+      )
+    // Read deep links once on mount; subsequent selections are handled by the history menu.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const submitMessage = async (event) => {
     event?.preventDefault()
     if (attachments.some((item) => item.status === 'uploading')) {
@@ -310,6 +345,9 @@ export function useChatState(configuration, workspace) {
           requestId,
           message,
           ...(conversationId ? { conversationId } : {}),
+          ...(activeConversation?.focusedTurnId
+            ? { anchorTurnId: activeConversation.focusedTurnId }
+            : {}),
           ...(attachmentIds.length ? { attachmentIds } : {}),
           ...(workspace ? { workspace } : {}),
         },
@@ -336,6 +374,7 @@ export function useChatState(configuration, workspace) {
             ? {
                 ...row,
                 id: result.conversationId,
+                focusedTurnId: null,
                 messages: [
                   ...row.messages.filter((msg) => msg.id !== assistantId),
                   assistantMessage,
@@ -345,6 +384,10 @@ export function useChatState(configuration, workspace) {
             : row,
         ),
       )
+      const currentUrl = new URL(window.location.href)
+      currentUrl.searchParams.set('conversation', result.conversationId)
+      currentUrl.searchParams.delete('turn')
+      window.history.replaceState(null, '', currentUrl)
       activeRef.current = result.conversationId
       setActiveId(result.conversationId)
       retry.current = null

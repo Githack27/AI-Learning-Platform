@@ -1,0 +1,1 @@
+{"name":"ai-learning-platform-code-tools","private":true,"type":"module","dependencies":{"@types/node":"^24.19.4","css-tree":"^3.2.1","html-validate":"^11.24.0","typescript":"^7.0.2"}}

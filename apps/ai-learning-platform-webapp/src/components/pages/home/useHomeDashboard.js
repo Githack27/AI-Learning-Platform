@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api.js'
-import { readStoredNotes, readUnsavedNote } from '../notes/notesStorage.js'
+import { readUnsavedNote } from '../notes/notesStorage.js'
 
 const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
@@ -27,7 +27,10 @@ function collectActiveWeekDays(puzzleData, taskItems, assessmentItems, notes) {
     }
   }
 
-  if (puzzleData?.progress?.status && puzzleData.progress.status !== 'IN_PROGRESS') {
+  if (
+    puzzleData?.progress?.status &&
+    puzzleData.progress.status !== 'IN_PROGRESS'
+  ) {
     if (puzzleData.day) {
       addIfThisWeek(`${puzzleData.day}T12:00:00+05:30`)
     } else {
@@ -47,28 +50,26 @@ function collectActiveWeekDays(puzzleData, taskItems, assessmentItems, notes) {
     }
   }
 
-  if (notes.length > 0) {
-    days.add(WEEKDAY_KEYS[now.getDay()])
-  }
+  for (const note of notes) addIfThisWeek(note.updatedAt)
 
   return [...days]
 }
 
-export function useHomeDashboard() {
+export function useHomeDashboard(userId) {
   const [state, setState] = useState(() => ({
     puzzleActive: false,
     pendingTasks: [],
     pendingAssessments: [],
-    unsavedNote: readUnsavedNote(),
+    unsavedNote: readUnsavedNote(userId),
     studyCadence: [],
   }))
 
   const syncLocalNotes = useCallback(() => {
     setState((prev) => ({
       ...prev,
-      unsavedNote: readUnsavedNote(),
+      unsavedNote: readUnsavedNote(userId),
     }))
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     let mounted = true
@@ -84,13 +85,15 @@ export function useHomeDashboard() {
         api('/puzzles/daily', { signal }),
         api('/tasks', { signal }),
         api('/assessments', { signal }),
-      ]).then(([puzzleRes, tasksRes, assessmentsRes]) => {
+        api('/notes', { signal }),
+      ]).then(([puzzleRes, tasksRes, assessmentsRes, notesRes]) => {
         if (!mounted || controller.signal.aborted) return
 
         const puzzleData =
           puzzleRes.status === 'fulfilled' ? puzzleRes.value : null
         const taskItems =
-          tasksRes.status === 'fulfilled' && Array.isArray(tasksRes.value?.items)
+          tasksRes.status === 'fulfilled' &&
+          Array.isArray(tasksRes.value?.items)
             ? tasksRes.value.items
             : []
         const assessmentItems =
@@ -99,8 +102,9 @@ export function useHomeDashboard() {
             ? assessmentsRes.value.items
             : []
 
-        const storedNotes = readStoredNotes()
-        const unsavedDraft = readUnsavedNote()
+        const storedNotes =
+          notesRes.status === 'fulfilled' ? notesRes.value.items : []
+        const unsavedDraft = readUnsavedNote(userId)
 
         setState({
           puzzleActive: puzzleData?.progress?.status === 'IN_PROGRESS',
@@ -151,7 +155,7 @@ export function useHomeDashboard() {
       window.removeEventListener('focus', fetchAll)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [syncLocalNotes])
+  }, [syncLocalNotes, userId])
 
   return state
 }

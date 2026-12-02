@@ -1,0 +1,16 @@
+export const CODE_LANGUAGES = [
+  { id: 'python', label: 'Python', ext: '.py' },
+  { id: 'javascript', label: 'JavaScript', ext: '.js' },
+  { id: 'typescript', label: 'TypeScript', ext: '.ts' },
+  { id: 'java', label: 'Java', ext: '.java' },
+  { id: 'cpp', label: 'C++', ext: '.cpp' },
+  { id: 'c', label: 'C', ext: '.c' },
+  { id: 'csharp', label: 'C#', ext: '.cs' },
+  { id: 'go', label: 'Go', ext: '.go' },
+  { id: 'rust', label: 'Rust', ext: '.rs' },
+  { id: 'sql', label: 'SQL', ext: '.sql' },
+  { id: 'bash', label: 'Bash', ext: '.sh' },
+  { id: 'xml', label: 'HTML', ext: '.html' },
+  { id: 'css', label: 'CSS', ext: '.css' },
+  { id: 'json', label: 'JSON', ext: '.json' },
+]

@@ -1,0 +1,92 @@
+/* Scoped VS Code Dark+ and Light+ syntax tokens for the interactive Code Studio backdrop. */
+.code-studio-dark .hljs-keyword,
+.code-studio-dark .hljs-selector-tag {
+  color: #c586c0;
+}
+.code-studio-dark .hljs-built_in,
+.code-studio-dark .hljs-type,
+.code-studio-dark .hljs-class .hljs-title {
+  color: #4ec9b0;
+}
+.code-studio-dark .hljs-string,
+.code-studio-dark .hljs-regexp,
+.code-studio-dark .hljs-template-tag {
+  color: #ce9178;
+}
+.code-studio-dark .hljs-number,
+.code-studio-dark .hljs-literal,
+.code-studio-dark .hljs-symbol,
+.code-studio-dark .hljs-bullet {
+  color: #b5cea8;
+}
+.code-studio-dark .hljs-title,
+.code-studio-dark .hljs-section,
+.code-studio-dark .hljs-function {
+  color: #dcdcaa;
+}
+.code-studio-dark .hljs-variable,
+.code-studio-dark .hljs-params,
+.code-studio-dark .hljs-attr,
+.code-studio-dark .hljs-property {
+  color: #9cdcfe;
+}
+.code-studio-dark .hljs-comment,
+.code-studio-dark .hljs-quote {
+  color: #6a9955;
+}
+.code-studio-dark .hljs-meta,
+.code-studio-dark .hljs-tag,
+.code-studio-dark .hljs-name,
+.code-studio-dark .hljs-attribute {
+  color: #569cd6;
+}
+.code-studio-dark .hljs-operator,
+.code-studio-dark .hljs-punctuation {
+  color: #d4d4d4;
+}
+
+.code-studio-light .hljs-keyword,
+.code-studio-light .hljs-selector-tag {
+  color: #af00db;
+}
+.code-studio-light .hljs-built_in,
+.code-studio-light .hljs-type,
+.code-studio-light .hljs-class .hljs-title {
+  color: #267f99;
+}
+.code-studio-light .hljs-string,
+.code-studio-light .hljs-regexp,
+.code-studio-light .hljs-template-tag {
+  color: #a31515;
+}
+.code-studio-light .hljs-number,
+.code-studio-light .hljs-literal,
+.code-studio-light .hljs-symbol,
+.code-studio-light .hljs-bullet {
+  color: #098658;
+}
+.code-studio-light .hljs-title,
+.code-studio-light .hljs-section,
+.code-studio-light .hljs-function {
+  color: #795e26;
+}
+.code-studio-light .hljs-variable,
+.code-studio-light .hljs-params,
+.code-studio-light .hljs-attr,
+.code-studio-light .hljs-property {
+  color: #001080;
+}
+.code-studio-light .hljs-comment,
+.code-studio-light .hljs-quote {
+  color: #008000;
+}
+.code-studio-light .hljs-meta,
+.code-studio-light .hljs-tag,
+.code-studio-light .hljs-name,
+.code-studio-light .hljs-attribute {
+  color: #800000;
+}
+.code-studio-light .hljs-operator,
+.code-studio-light .hljs-punctuation {
+  color: #3b3b3b;
+}

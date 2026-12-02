@@ -5,7 +5,7 @@ import ChatHistoryDropdown from '../chat/ChatHistoryDropdown.jsx'
 import { useChatState } from '../chat/useChatState.js'
 import HomePage from '../pages/home/HomePage.jsx'
 import { HOME_PAGE, WORKSPACE_PAGES } from '../pages/navItems.js'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import SyllabusPage from '../pages/syllabus/SyllabusPage.jsx'
 import TasksPage from '../pages/tasks/TasksPage.jsx'
 import AssessmentsPage from '../pages/assessments/AssessmentsPage.jsx'
@@ -15,6 +15,8 @@ import ProfilePage from '../pages/profile/ProfilePage.jsx'
 import DailyPuzzlePage from '../pages/puzzle/DailyPuzzlePage.jsx'
 import { useAssistantSettings } from '../chat/useAssistantSettings.js'
 import HomeworkNotifications from '../pages/tasks/HomeworkNotifications.jsx'
+
+const CodeEditorPage = lazy(() => import('../pages/code/CodeEditorPage.jsx'))
 
 /**
  * Authenticated single-layout workspace combining the Personal Assistant chat,
@@ -32,6 +34,11 @@ export default function LearningWorkspace({
   const [syllabusContext, setSyllabusContext] = useState(null)
   const [taskContext, setTaskContext] = useState(null)
   const [assessmentContext, setAssessmentContext] = useState(null)
+  const [noteContext, setNoteContext] = useState(null)
+  const reportNoteContext = useCallback(
+    (context) => setNoteContext(context),
+    [],
+  )
   const reportAssessmentContext = useCallback(
     (context) => setAssessmentContext(context),
     [],
@@ -49,6 +56,7 @@ export default function LearningWorkspace({
     ...(page === 'syllabus' ? syllabusContext : {}),
     ...(page === 'tasks' ? taskContext : {}),
     ...(page === 'assessments' ? assessmentContext : {}),
+    ...(page === 'notes' ? noteContext : {}),
   })
   const [revealRight, setRevealRight] = useState(0)
   const navigate = (next) => {
@@ -56,6 +64,7 @@ export default function LearningWorkspace({
       setSyllabusContext(null)
       setTaskContext(null)
       setAssessmentContext(null)
+      setNoteContext(null)
     }
     setPage(next)
     setRevealRight((value) => value + 1)
@@ -197,8 +206,34 @@ export default function LearningWorkspace({
                 chat.focusInput()
               }}
             />
+          ) : page === 'code-editor' ? (
+            <Suspense
+              fallback={
+                <p className="p-8 text-sm text-slate-500">
+                  Loading Code Studio…
+                </p>
+              }
+            >
+              <CodeEditorPage
+                onAskAssistant={(payload) => {
+                  if (!payload?.code?.trim() && !payload?.problem?.title) return
+                  const header = payload.problem?.title
+                    ? `Help me with "${payload.problem.title}". `
+                    : 'Review this code and help me understand it:'
+                  const snippet = payload.code?.trim()
+                    ? `\n\`\`\`${payload.language || ''}\n${payload.code}\n\`\`\``
+                    : ''
+                  chat.setDraft(`${header}${snippet}`.trim())
+                  chat.focusInput()
+                }}
+              />
+            </Suspense>
           ) : page === 'notes' ? (
-            <NotesPage />
+            <NotesPage
+              key={user.id}
+              userId={user.id}
+              onContextChange={reportNoteContext}
+            />
           ) : page === 'profile' ? (
             <ProfilePage user={user} session={session} />
           ) : page === 'daily-puzzle' ? (

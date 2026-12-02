@@ -1,3 +1,4 @@
+import { recallTerms } from '../assistant/recall.js'
 import { randomUUID } from 'node:crypto'
 import { and, eq, desc, inArray, sql } from 'drizzle-orm'
 import {
@@ -127,13 +128,32 @@ export async function trackChapterLearning(db, owner, turn, options) {
       .from(assessments)
       .where(eq(assessments.chapter_id, chapter.id))
     if (existing) continue
+    const missingTerms = recallTerms(
+      chapter.plan.topics
+        .filter((t) => !chapter.progress[t.id])
+        .map((t) => t.title)
+        .join(' '),
+    )
+    const historical =
+      await db.execute(sql`SELECT t.id,t.user_content,t.assistant_content,e.content
+      FROM learning_episodes e JOIN chat_turns t ON t.id=e.turn_id JOIN chat_conversations c ON c.id=t.conversation_id
+      WHERE e.user_id=${owner} AND c.user_id=${owner} AND e.content->>'understanding'='demonstrated'
+      AND (CASE WHEN lower(e.content->>'subject') IN ('math','maths') THEN 'mathematics' ELSE lower(e.content->>'subject') END) = (CASE WHEN lower(${chapter.plan.subject}) IN ('math','maths') THEN 'mathematics' ELSE lower(${chapter.plan.subject}) END)
+      ORDER BY ts_rank(to_tsvector('english',coalesce(e.content->>'lesson','') || ' ' || coalesce(e.content->>'summary','')),to_tsquery('english',${missingTerms || 'zznomissingzz'})) DESC,e.created_at DESC LIMIT ${Math.min(20, Math.max(2, Math.floor((credentials.model.contextWindow || 32768) / 3000)))}`)
     const { value: evidence } = await call('chapter_progress', {
       plan: chapter.plan,
+      currentTurnId: turn.id,
+      historicalSources: historical.map((h) => ({
+        turnId: h.id,
+        lesson: h.content.lesson,
+        student: h.content.learnerQuote,
+        tutor: h.content.taughtQuote,
+      })),
       completedTopicIds: Object.keys(chapter.progress),
       student: turn.user_content,
       tutor: turn.assistant_content,
     })
-    const added = validateEvidence(chapter.plan, evidence, turn)
+    const added = validateEvidence(chapter.plan, evidence, turn, historical)
     chapter = await db.transaction(async (tx) => {
       const [current] = await tx
         .select()

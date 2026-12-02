@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { parseEnv } from 'node:util'
@@ -21,6 +21,7 @@ const serviceNames = new Set([
   'milvus-volume-init',
   'milvus',
   'python',
+  'code-runner',
 ])
 const generatedKeys = new Set([
   'LITELLM_DB_PASSWORD',
@@ -289,6 +290,8 @@ export async function main(argv = process.argv.slice(2)) {
   if (positional.length && !['logs', 'models:pull'].includes(command))
     throw new Error('This command does not accept positional arguments.')
   const env = await ensureEnvironment()
+  if (['setup', 'dev', 'start'].includes(command))
+    await mkdir(resolve(root, 'data/notes'), { recursive: true, mode: 0o700 })
   validateHostPorts({ ...env, ...process.env })
   const compose = (args, settings = mode) =>
     run('docker', [...composeArgs(settings), ...args], {

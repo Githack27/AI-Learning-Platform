@@ -9,6 +9,8 @@ export default defineConfig({
     './src/db/puzzle-schema.js',
     './src/db/homework-schema.js',
     './src/db/assessment-schema.js',
+    './src/db/memory-schema.js',
+    './src/db/notes-schema.js',
   ],
   out: './drizzle',
   dbCredentials: { url: process.env.DATABASE_URL || '' },
