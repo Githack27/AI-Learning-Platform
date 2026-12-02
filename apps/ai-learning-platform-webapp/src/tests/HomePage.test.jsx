@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import HomePage from '../components/pages/HomePage.jsx'
+import HomePage from '../components/pages/home/HomePage.jsx'
 import TileCard from '../components/ui/TileCard.jsx'
 
 afterEach(() => {

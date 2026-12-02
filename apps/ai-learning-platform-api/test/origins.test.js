@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildApp } from '../src/app.js'
-import { allowedAppOrigins } from '../src/origins.js'
+import { allowedAppOrigins } from '../src/http/origins.js'
 
 test('loopback origins accept localhost, IPv4 and IPv6 on the configured protocol and port', () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]']) {

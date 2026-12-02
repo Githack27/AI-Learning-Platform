@@ -18,6 +18,7 @@ const redis = process.env.REDIS_URL
   : undefined
 // Trust exactly the immediate container proxy; it overwrites forwarding headers.
 const app = buildApp({
+  homeworkWorker: true,
   db,
   rateLimitRedis: redis,
   trustProxy: process.env.TRUST_PROXY_HOPS === '1' ? 1 : false,

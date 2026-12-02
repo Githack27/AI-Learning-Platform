@@ -1,6 +1,7 @@
 import { and, eq, gt, lt, or, sql } from 'drizzle-orm'
-import * as t from './db/schema.js'
-import { registrationSchema, loginSchema, parse, fail } from './validation.js'
+import * as t from '../db/schema.js'
+import { publicUser, readProfile } from './profile.js'
+import { registrationSchema, loginSchema, parse, fail } from '../http/validation.js'
 import {
   hashPassword,
   verifyPassword,
@@ -10,17 +11,6 @@ import {
   cookieOptions,
 } from './security.js'
 
-const publicUser = {
-  id: t.users.id,
-  first_name: t.users.first_name,
-  last_name: t.users.last_name,
-  username: t.users.username,
-  email: t.users.email,
-  phone_number: t.users.phone_number,
-  is_email_verified: t.users.is_email_verified,
-  is_phone_verified: t.users.is_phone_verified,
-  created_at: t.users.created_at,
-}
 const detailTables = {
   SCHOOL: t.schoolDetails,
   COLLEGE: t.collegeDetails,
@@ -312,54 +302,7 @@ export function registerAuthRoutes(
   })
   app.get('/api/auth/me', async (request) => {
     const user = await authenticatedUser(db, request)
-    const [profile] = await db
-      .select({
-        id: t.learnerProfiles.id,
-        learner_type_code: t.learnerTypes.code,
-        learner_type_name: t.learnerTypes.name,
-        profile_completed: t.learnerProfiles.profile_completed,
-        onboarding_completed: t.learnerProfiles.onboarding_completed,
-      })
-      .from(t.learnerProfiles)
-      .innerJoin(
-        t.learnerTypes,
-        eq(t.learnerTypes.id, t.learnerProfiles.learner_type_id),
-      )
-      .where(eq(t.learnerProfiles.user_id, user.id))
-      .limit(1)
-    if (!profile) fail('Your learner profile could not be found.', 409)
-    const [preferences] = await db
-      .select({
-        preferred_language_id: t.userPreferences.preferred_language_id,
-        language: t.languages.name,
-        timezone: t.userPreferences.timezone,
-        date_format: t.userPreferences.date_format,
-      })
-      .from(t.userPreferences)
-      .leftJoin(
-        t.languages,
-        eq(t.languages.id, t.userPreferences.preferred_language_id),
-      )
-      .where(eq(t.userPreferences.learner_profile_id, profile.id))
-      .limit(1)
-    const goals = await db
-      .select({ id: t.learningGoals.id, name: t.learningGoals.name })
-      .from(t.learnerGoals)
-      .innerJoin(
-        t.learningGoals,
-        eq(t.learningGoals.id, t.learnerGoals.learning_goal_id),
-      )
-      .where(eq(t.learnerGoals.learner_profile_id, profile.id))
-    const subjects = await db
-      .select({
-        id: t.subjects.id,
-        name: t.subjects.name,
-        interest_level: t.learnerSubjects.interest_level,
-      })
-      .from(t.learnerSubjects)
-      .innerJoin(t.subjects, eq(t.subjects.id, t.learnerSubjects.subject_id))
-      .where(eq(t.learnerSubjects.learner_profile_id, profile.id))
-    return { user, profile, preferences, goals, subjects }
+    return readProfile(db, user)
   })
   app.post('/api/auth/logout', async (request, reply) => {
     if (request.cookies[sessionCookie])

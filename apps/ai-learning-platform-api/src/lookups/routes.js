@@ -1,7 +1,7 @@
 import { and, asc, eq, ilike } from 'drizzle-orm'
 import { z } from 'zod'
-import * as t from './db/schema.js'
-import { numericQuery, parse } from './validation.js'
+import * as t from '../db/schema.js'
+import { numericQuery, parse } from '../http/validation.js'
 
 export function registerLookupRoutes(app, db) {
   let cached

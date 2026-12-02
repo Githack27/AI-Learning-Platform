@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto'
 import argon2 from 'argon2'
-import { fail } from './validation.js'
+import { fail } from '../http/validation.js'
 
 // Bound expensive work rather than allowing unbounded password-hash allocations.
 let hashing = 0

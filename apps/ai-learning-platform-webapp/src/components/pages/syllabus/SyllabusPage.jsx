@@ -1,10 +1,10 @@
 import { useEffect, useState, useRef } from 'react'
-import { api } from '../../lib/api.js'
-import SelectDropdown from '../ui/SelectDropdown.jsx'
-import { Field } from '../ui/Field.jsx'
-import { ArrowUpRightIcon } from '../ui/Icons.jsx'
-import KnowledgeAdmin from './syllabus/KnowledgeAdmin.jsx'
-import PrivateLibrary from './syllabus/PrivateLibrary.jsx'
+import { api } from '../../../lib/api.js'
+import SelectDropdown from '../../ui/dropdown/SelectDropdown.jsx'
+import { Field } from '../../ui/Field.jsx'
+import { ArrowUpRightIcon } from '../../ui/Icons.jsx'
+import KnowledgeAdmin from './KnowledgeAdmin.jsx'
+import PrivateLibrary from './PrivateLibrary.jsx'
 
 export const buttonClass =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-wait disabled:opacity-50'
@@ -157,7 +157,7 @@ export function ResourceCard({ resource }) {
     </article>
   )
 }
-export default function SyllabusPage() {
+export default function SyllabusPage({ onContextChange }) {
   const [state, setState] = useState({
     loading: true,
     error: '',
@@ -176,6 +176,13 @@ export default function SyllabusPage() {
     [textbookJob, setTextbookJob] = useState(null),
     [textbookNotice, setTextbookNotice] = useState('')
   const requestedCatalogues = useRef(new Set())
+  useEffect(() => {
+    onContextChange?.({
+      syllabus: filters,
+      syllabusTab: tab,
+      knowledgeAdmin: showAdmin,
+    })
+  }, [filters, tab, showAdmin, onContextChange])
   const processingMaterials = data.resources.some((resource) =>
     resource.files?.some((file) =>
       ['PENDING', 'PROCESSING'].includes(file.status),

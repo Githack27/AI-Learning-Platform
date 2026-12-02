@@ -5,7 +5,7 @@ export const gatewayModel = (credentials) =>
 export async function completion(
   credentials,
   messages,
-  { fetcher = fetch, maxTokens = 2048, signal, onDelta } = {},
+  { fetcher = fetch, maxTokens = 2048, signal, onDelta, json = false } = {},
 ) {
   const base = process.env.LITELLM_BASE_URL || 'http://litellm:4000/v1'
   let response
@@ -16,8 +16,8 @@ export async function completion(
       {
         method: 'POST',
         signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(90000)])
-          : AbortSignal.timeout(90000),
+          ? AbortSignal.any([signal, AbortSignal.timeout(180000)])
+          : AbortSignal.timeout(180000),
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${process.env.LITELLM_API_KEY}`,
@@ -42,6 +42,9 @@ export async function completion(
                 ),
               }),
           stream: !!onDelta,
+          ...(json && !credentials.memory
+            ? { response_format: { type: 'json_object' } }
+            : {}),
           ...(onDelta && !credentials.memory
             ? { stream_options: { include_usage: true } }
             : {}),
@@ -115,7 +118,14 @@ export async function completion(
       { statusCode: 502, safeToExpose: true },
     )
   return {
-    text: text.slice(0, 64000),
+    text,
+    finishReason: credentials.memory
+      ? data.status === 'completed'
+        ? 'stop'
+        : data.incomplete_details?.reason === 'max_output_tokens'
+          ? 'length'
+          : data.status
+      : data.choices?.[0]?.finish_reason,
     model: typeof data.model === 'string' ? data.model : credentials.model.id,
     usage: data.usage || null,
     cost:
@@ -123,6 +133,72 @@ export async function completion(
         ? null
         : Number(response.headers.get('x-litellm-response-cost')),
   }
+}
+
+// Continue only an explicit provider token cutoff; never mark a partial reply complete.
+export async function completeReply(credentials, messages, options = {}) {
+  let pending = messages,
+    text = '',
+    cost = 0,
+    knownCost = true
+  const requests = []
+  for (let part = 0; part < 5; part++) {
+    const result = await completion(credentials, pending, options)
+    text += result.text
+    requests.push({
+      usage: result.usage,
+      cost: result.cost,
+      finishReason: result.finishReason,
+    })
+    knownCost &&= Number.isFinite(result.cost)
+    cost += result.cost || 0
+    if (result.finishReason === 'stop')
+      return {
+        ...result,
+        text,
+        cost: knownCost ? cost : null,
+        generationUsage: requests,
+      }
+    if (result.finishReason !== 'length')
+      throw Object.assign(
+        new Error(
+          'The provider did not finish the answer. Please retry or select another model.',
+        ),
+        { statusCode: 502, safeToExpose: true },
+      )
+    if (text.length > 240000 || part === 4) break
+    pending = [
+      ...messages,
+      { role: 'assistant', content: text },
+      {
+        role: 'user',
+        content:
+          'Continue your interrupted answer from exactly where it stopped, including any unfinished sentence, Markdown or equation. Do not repeat earlier text. Finish all remaining parts of my original request and conclude the answer.',
+      },
+    ]
+    const input = await countTokens(
+      gatewayModel(credentials),
+      pending,
+      options.fetcher,
+      options.signal,
+    )
+    if (
+      credentials.model.contextWindow &&
+      input + options.maxTokens + 256 > credentials.model.contextWindow
+    )
+      throw Object.assign(
+        new Error(
+          'Context limit reached while completing the answer. Compact this conversation and retry.',
+        ),
+        { statusCode: 409, fields: { contextLimit: true } },
+      )
+  }
+  throw Object.assign(
+    new Error(
+      'The provider repeatedly reached its output limit before finishing. Try a model with a larger output limit.',
+    ),
+    { statusCode: 502, safeToExpose: true },
+  )
 }
 export async function countTokens(model, messages, fetcher = fetch, signal) {
   try {

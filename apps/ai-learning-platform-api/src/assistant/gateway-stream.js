@@ -47,7 +47,8 @@ export async function streamingCompletion(response, credentials, onDelta) {
   let text = '',
     model = credentials.model.id,
     usage = null,
-    finished = false
+    finished = false,
+    finishReason = null
   try {
     for await (const frame of events(response.body)) {
       if (frame === '[DONE]') {
@@ -62,6 +63,7 @@ export async function streamingCompletion(response, credentials, onDelta) {
         usage = data.response.usage || usage
         model = data.response.model || model
         finished = true
+        finishReason = 'stop'
         break
       }
       // A length-limited response still contains useful text and valid usage.
@@ -71,10 +73,15 @@ export async function streamingCompletion(response, credentials, onDelta) {
         usage = data.response.usage || usage
         model = data.response.model || model
         finished = true
+        finishReason = 'length'
         break
       }
       if (typeof data.model === 'string') model = data.model
       if (data.usage) usage = data.usage
+      const reason = data.choices?.find(
+        (choice) => choice.index === 0,
+      )?.finish_reason
+      if (reason) finishReason = reason
       const chatDelta = data.choices?.find(
         (choice) => choice.index === 0,
       )?.delta
@@ -92,7 +99,8 @@ export async function streamingCompletion(response, credentials, onDelta) {
         await onDelta(delta)
       }
     }
-    if (!finished) throw streamError()
+    if (!finished || !['stop', 'length'].includes(finishReason))
+      throw streamError()
     if (!text.trim())
       throw Object.assign(
         new Error(
@@ -110,6 +118,7 @@ export async function streamingCompletion(response, credentials, onDelta) {
     text,
     model,
     usage,
+    finishReason,
     cost: Number.isFinite(cost) && cost >= 0 ? cost : null,
   }
 }

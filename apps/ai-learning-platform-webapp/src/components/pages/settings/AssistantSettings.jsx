@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import SelectDropdown from '../ui/SelectDropdown.jsx'
+import SelectDropdown from '../../ui/dropdown/SelectDropdown.jsx'
 const inputClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/10'
 export default function AssistantSettings({ configuration }) {

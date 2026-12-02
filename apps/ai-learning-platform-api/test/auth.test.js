@@ -11,7 +11,7 @@ import { syncBoards } from '../src/db/boards.js'
 import { indianBoards } from '../src/db/indian-boards.js'
 import * as t from '../src/db/schema.js'
 import { buildApp } from '../src/app.js'
-import { tokenHash } from '../src/security.js'
+import { tokenHash } from '../src/auth/security.js'
 import Redis from 'ioredis'
 
 const url = process.env.TEST_DATABASE_URL

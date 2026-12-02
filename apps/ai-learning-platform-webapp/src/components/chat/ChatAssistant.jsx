@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import ContextUsage from './ContextUsage.jsx'
 import CopyButton from './CopyButton.jsx'
 import ResponseContent from './ResponseContent.jsx'
-import SelectDropdown from '../ui/SelectDropdown.jsx'
+import SelectDropdown from '../ui/dropdown/SelectDropdown.jsx'
 import {
   ACCEPTED_ATTACHMENT_ATTR,
   formatAttachmentSize,

@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from redis.asyncio import Redis
 
 
@@ -37,6 +37,44 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AI Learning Platform — Python Services", lifespan=lifespan)
 extract_semaphore = asyncio.Semaphore(1)
+assessment_semaphore = extract_semaphore
+
+@app.post('/internal/assessments/{operation}')
+async def assessment_document(operation: str, request: Request):
+    secret = os.environ.get('KNOWLEDGE_INTERNAL_TOKEN', '')
+    if not secret or not hmac.compare_digest(request.headers.get('authorization', ''), f'Bearer {secret}'):
+        return JSONResponse({'message': 'Not authorized.'}, status_code=401)
+    if operation not in ('paper', 'ocr'):
+        return JSONResponse({'message': 'Unknown operation.'}, status_code=404)
+    if assessment_semaphore.locked():
+        return JSONResponse({'message': 'Document processor is busy.'}, status_code=503)
+    async with assessment_semaphore:
+        limit = 100000 if operation == 'paper' else 25 * 1024 * 1024
+        data = bytearray()
+        try:
+            async with asyncio.timeout(30):
+                async for part in request.stream():
+                    if len(data) + len(part) > limit:
+                        return JSONResponse({'message': 'Document too large.'}, status_code=413)
+                    data.extend(part)
+        except TimeoutError:
+            return JSONResponse({'message': 'Upload timed out.'}, status_code=408)
+        process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'app.assessments', operation, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, start_new_session=True, env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'LANG': 'C.UTF-8', 'HOME': '/tmp', 'OMP_THREAD_LIMIT': '1'})
+        try:
+            stdout, _ = await asyncio.wait_for(process.communicate(bytes(data)), timeout=210 if operation == 'ocr' else 20)
+            if process.returncode != 0 or len(stdout) > (14 * 1024 * 1024 if operation == 'ocr' else 2 * 1024 * 1024):
+                return JSONResponse({'message': 'Document cannot be processed safely.'}, status_code=422)
+            return Response(stdout, media_type='application/pdf' if operation == 'paper' else 'application/json', headers={'Cache-Control': 'no-store'})
+        except asyncio.TimeoutError:
+            return JSONResponse({'message': 'Document processing timed out.'}, status_code=422)
+        finally:
+            if process.returncode is None:
+                import signal
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await process.wait()
 
 @app.post('/internal/knowledge/extract')
 async def extract_knowledge(request: Request):

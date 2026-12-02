@@ -2,7 +2,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { and, eq, inArray, asc, or, sql } from 'drizzle-orm'
 import * as k from '../db/knowledge-schema.js'
 import { chunkSections } from '../knowledge/processing.js'
-import { fail } from '../validation.js'
+import { fail } from '../http/validation.js'
 import { extractiveOverview } from './summaries.js'
 import {
   MAX_ATTACHMENT_BYTES,

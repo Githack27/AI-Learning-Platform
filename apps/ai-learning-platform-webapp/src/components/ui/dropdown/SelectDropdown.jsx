@@ -1,4 +1,4 @@
-import Dropdown from './dropdown/Dropdown.jsx'
+import Dropdown from './Dropdown.jsx'
 
 /** Controlled single selection. onChange receives the option's value (or id), or null. */
 export default function SelectDropdown(props) {

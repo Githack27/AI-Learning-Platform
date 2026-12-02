@@ -1,9 +1,6 @@
 """Bounded, offline parsers. Executed in a short-lived process, never in the API loop."""
-import argparse
 import base64
 import io
-import json
-import sys
 import zipfile
 
 MAX_BYTES = 100 * 1024 * 1024
@@ -102,22 +99,3 @@ def extract_bytes(raw, mime):
 def extract(payload):
     raw = base64.b64decode(payload['content'], validate=True)
     return extract_bytes(raw, payload['mime'])
-
-
-if __name__ == '__main__':
-    try:
-        import resource
-        resource.setrlimit(resource.RLIMIT_AS, (680 * 1024 * 1024, 680 * 1024 * 1024))
-        resource.setrlimit(resource.RLIMIT_CPU, (55, 55))
-        parser = argparse.ArgumentParser()
-        parser.add_argument('--mime')
-        args = parser.parse_args()
-        if args.mime:
-            raw = sys.stdin.buffer.read(MAX_BYTES + 1)
-            print(json.dumps(extract_bytes(raw, args.mime)))
-        else:
-            payload = json.loads(sys.stdin.buffer.read(29 * 1024 * 1024))
-            print(json.dumps(extract(payload)))
-    except Exception:
-        print(json.dumps({'error': 'Document could not be safely extracted. Check the format, encryption and size limits.'}))
-        sys.exit(1)

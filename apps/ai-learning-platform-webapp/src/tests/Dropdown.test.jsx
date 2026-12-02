@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import SelectDropdown from '../components/ui/SelectDropdown.jsx'
-import MultiSelectDropdown from '../components/ui/MultiSelectDropdown.jsx'
+import SelectDropdown from '../components/ui/dropdown/SelectDropdown.jsx'
+import MultiSelectDropdown from '../components/ui/dropdown/MultiSelectDropdown.jsx'
 
 afterEach(cleanup)
 const options = [

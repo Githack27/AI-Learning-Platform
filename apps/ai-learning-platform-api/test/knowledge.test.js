@@ -26,7 +26,7 @@ import { academicYear, adminUserAllowed } from '../src/knowledge/routes.js'
 import { connectDatabase } from '../src/db/client.js'
 import { seedDatabase } from '../src/db/seed.js'
 import { buildApp } from '../src/app.js'
-import { newToken, tokenHash, sessionCookie } from '../src/security.js'
+import { newToken, tokenHash, sessionCookie } from '../src/auth/security.js'
 import * as t from '../src/db/schema.js'
 import * as k from '../src/db/knowledge-schema.js'
 

@@ -1,0 +1,21 @@
+.protected-work {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.protected-work input,
+.protected-work textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+@media print {
+  body[data-protected-assessment] * {
+    visibility: hidden !important;
+  }
+  body[data-protected-assessment]::after {
+    content: 'Homework is available only in the application.';
+    visibility: visible;
+    position: fixed;
+    top: 2cm;
+    left: 2cm;
+  }
+}

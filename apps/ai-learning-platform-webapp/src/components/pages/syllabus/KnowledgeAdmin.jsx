@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../../lib/api.js'
 import { Field } from '../../ui/Field.jsx'
 import { ArrowLeftIcon, ArrowUpRightIcon } from '../../ui/Icons.jsx'
-import SelectDropdown from '../../ui/SelectDropdown.jsx'
-import { buttonClass } from '../SyllabusPage.jsx'
+import SelectDropdown from '../../ui/dropdown/SelectDropdown.jsx'
+import { buttonClass } from './SyllabusPage.jsx'
 
 function ResultReview({ result, onAction }) {
   const [confirmed, setConfirmed] = useState(false)

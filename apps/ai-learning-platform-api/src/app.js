@@ -2,12 +2,17 @@ import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import rateLimit from '@fastify/rate-limit'
 import { sql } from 'drizzle-orm'
-import { registerAuthRoutes } from './auth.js'
-import { registerLookupRoutes } from './lookups.js'
-import { fail } from './validation.js'
-import { allowedAppOrigins } from './origins.js'
+import { registerAuthRoutes } from './auth/routes.js'
+import { registerLookupRoutes } from './lookups/routes.js'
+import { fail } from './http/validation.js'
+import { allowedAppOrigins } from './http/origins.js'
 import { registerKnowledgeRoutes } from './knowledge/routes.js'
 import { registerAssistantRoutes } from './assistant/routes.js'
+import { registerPuzzleRoutes } from './puzzles/routes.js'
+import { registerAssessmentRoutes } from './assessments/routes.js'
+import { startAssessmentWorker } from './assessments/worker.js'
+import { assistantCache } from './assistant/cache.js'
+import { registerHomeworkRoutes } from './homework/routes.js'
 
 export function buildApp({
   db,
@@ -21,7 +26,10 @@ export function buildApp({
   authLimit,
   assistantFetcher,
   attachmentExtractor,
+  assessmentDocumentFetcher,
+  assessmentStore,
   knowledgeQueueFactory,
+  homeworkWorker = false,
   ...options
 } = {}) {
   const permittedOrigins = allowedAppOrigins(appOrigin)
@@ -90,6 +98,21 @@ export function buildApp({
     app.register(async (routes) => {
       registerLookupRoutes(routes, db)
       registerAuthRoutes(routes, db, { production: secureCookies, authLimit })
+      registerPuzzleRoutes(routes, db, { redis: rateLimitRedis })
+      registerAssessmentRoutes(routes, db, {
+        fetcher: assessmentDocumentFetcher,
+        store: assessmentStore,
+      })
+      if (homeworkWorker)
+        startAssessmentWorker(routes, db, {
+          fetcher: assistantFetcher,
+          cache: assistantCache(rateLimitRedis),
+        })
+      registerHomeworkRoutes(routes, db, {
+        redis: rateLimitRedis,
+        fetcher: assistantFetcher,
+        worker: homeworkWorker,
+      })
       registerKnowledgeRoutes(routes, db, {
         queueFactory: knowledgeQueueFactory,
       })
@@ -97,6 +120,8 @@ export function buildApp({
         redis: rateLimitRedis,
         fetcher: assistantFetcher,
         attachmentExtractor,
+        assessmentDocumentFetcher,
+        assessmentStore,
       })
     })
   }

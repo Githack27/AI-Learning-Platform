@@ -3,7 +3,7 @@
   "disable_existing_loggers": false,
   "formatters": {
     "process": {
-      "()": "app.logging_config.UTCFormatter",
+      "()": "app.logging.UTCFormatter",
       "format": "%(asctime)s: [ed-python]: %(levelname)s %(message)s",
       "datefmt": "%Y-%m-%dT%H:%M:%SZ"
     }

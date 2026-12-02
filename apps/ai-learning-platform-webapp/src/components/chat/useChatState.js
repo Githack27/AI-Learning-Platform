@@ -9,7 +9,7 @@ const dateLabel = (date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
     new Date(date || Date.now()),
   )
-export function useChatState(configuration) {
+export function useChatState(configuration, workspace) {
   const [conversations, setConversations] = useState([]),
     [activeId, setActiveId] = useState(null),
     [draft, setDraft] = useState(''),
@@ -26,6 +26,59 @@ export function useChatState(configuration) {
   useEffect(() => () => pendingRequest.current?.abort(), [])
   const activeConversation =
     conversations.find((item) => item.id === activeId) || null
+  const evaluatingHomework = activeConversation?.messages.some(
+    (message) =>
+      message.usage?.homeworkEvaluation?.status === 'pending' ||
+      message.usage?.assessmentEvaluation?.status === 'pending',
+  )
+  useEffect(() => {
+    if (!activeId || !evaluatingHomework) return
+    let live = true
+    const controller = new AbortController()
+    const started = Date.now()
+    const check = async () => {
+      if (
+        !live ||
+        inFlight.current ||
+        document.visibilityState !== 'visible' ||
+        Date.now() - started > 12 * 60000
+      )
+        return
+      try {
+        const data = await api('/assistant/conversations/' + activeId, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15000),
+          ]),
+        })
+        if (live && !inFlight.current && activeRef.current === activeId) {
+          setConversations((rows) =>
+            rows.map((row) =>
+              row.id === activeId ? { ...row, ...data } : row,
+            ),
+          )
+          if (
+            !data.messages.some(
+              (message) =>
+                message.usage?.homeworkEvaluation?.status === 'pending' ||
+                message.usage?.assessmentEvaluation?.status === 'pending',
+            )
+          ) {
+            window.dispatchEvent(new Event('homework-updated'))
+            window.dispatchEvent(new Event('assessments-updated'))
+          }
+        }
+      } catch {
+        /* The durable job continues; a later poll or reopening chat restores the notice. */
+      }
+    }
+    const timer = setInterval(check, 3000)
+    return () => {
+      live = false
+      controller.abort()
+      clearInterval(timer)
+    }
+  }, [activeId, evaluatingHomework])
   useEffect(() => {
     let active = true
     api('/assistant/conversations')
@@ -186,10 +239,12 @@ export function useChatState(configuration) {
         size,
       }))
     const conversationId = activeRef.current,
+      workspaceSignature = JSON.stringify(workspace || null),
       attachmentSignature = attachmentIds.join(','),
       requestId =
         retry.current?.message === message &&
         retry.current?.conversationId === conversationId &&
+        retry.current?.workspaceSignature === workspaceSignature &&
         retry.current?.attachmentSignature === attachmentSignature
           ? retry.current.requestId
           : crypto.randomUUID()
@@ -256,10 +311,11 @@ export function useChatState(configuration) {
           message,
           ...(conversationId ? { conversationId } : {}),
           ...(attachmentIds.length ? { attachmentIds } : {}),
+          ...(workspace ? { workspace } : {}),
         },
         signal: AbortSignal.any([
           controller.signal,
-          AbortSignal.timeout(115000),
+          AbortSignal.timeout(660000),
         ]),
         onDelta(text) {
           const first = !streamedText
@@ -322,6 +378,7 @@ export function useChatState(configuration) {
       retry.current = {
         message,
         conversationId,
+        workspaceSignature,
         attachmentSignature,
         requestId,
       }
@@ -341,7 +398,7 @@ export function useChatState(configuration) {
       await api('/assistant/conversations/' + activeRef.current + '/compact', {
         method: 'POST',
         body: {},
-        signal: AbortSignal.timeout(115000),
+        signal: AbortSignal.timeout(660000),
       })
       setConversations((rows) =>
         rows.map((row) =>

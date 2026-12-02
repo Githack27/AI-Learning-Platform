@@ -1,5 +1,5 @@
 import { Icon, SelectField } from '../ui/Field.jsx'
-import MultiSelectDropdown from '../ui/MultiSelectDropdown.jsx'
+import MultiSelectDropdown from '../ui/dropdown/MultiSelectDropdown.jsx'
 import { labelClass, optionalBadgeClass } from '../ui/styles.js'
 
 export default function PreferencesStep({

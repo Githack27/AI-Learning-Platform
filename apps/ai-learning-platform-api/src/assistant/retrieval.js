@@ -40,7 +40,12 @@ export async function retrieveContext(
   profileId,
   userId,
   query,
-  { cache, includePrivate = false, previousDocumentIds = [] } = {},
+  {
+    cache,
+    includePrivate = false,
+    previousDocumentIds = [],
+    viewCriteria,
+  } = {},
 ) {
   const [school] = profileId
     ? await db
@@ -73,17 +78,24 @@ export async function retrieveContext(
         )
         .where(eq(t.schoolDetails.learner_profile_id, profileId))
     : []
-  const scope = school
+  const scope = viewCriteria
     ? {
-        boardCode: school.boardCode,
-        grade: school.grade.replace('CLASS_', ''),
-        academicYear:
-          school.start && school.end === school.start + 1
-            ? `${school.start}-${String(school.end % 100).padStart(2, '0')}`
-            : academicYear(),
-        language: school.language || 'English',
+        boardCode: viewCriteria.boardCode,
+        grade: viewCriteria.grade,
+        academicYear: viewCriteria.academicYear,
+        language: viewCriteria.language,
       }
-    : null
+    : school
+      ? {
+          boardCode: school.boardCode,
+          grade: school.grade.replace('CLASS_', ''),
+          academicYear:
+            school.start && school.end === school.start + 1
+              ? `${school.start}-${String(school.end % 100).padStart(2, '0')}`
+              : academicYear(),
+          language: school.language || 'English',
+        }
+      : null
   let resources = [],
     files = []
   if (scope) {
@@ -102,7 +114,9 @@ export async function retrieveContext(
         )
         .orderBy(k.resourceFiles.resource_id, k.resourceFiles.position)
   }
-  const queryText = normalizedQuery(query)
+  const queryText = normalizedQuery(
+    [viewCriteria?.subject, query].filter(Boolean).join(' '),
+  )
   const terms = [...new Set(queryText.match(/[\p{L}\p{M}\p{N}]+/gu) || [])]
     .filter((word) => word.length > 2 && !stopWords.has(word))
     .slice(0, 20)

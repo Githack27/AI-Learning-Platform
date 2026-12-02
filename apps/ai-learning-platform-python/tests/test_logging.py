@@ -1,7 +1,7 @@
 import logging
 import unittest
 
-from app.logging_config import UTCFormatter
+from app.logging import UTCFormatter
 
 
 class LoggingTests(unittest.TestCase):

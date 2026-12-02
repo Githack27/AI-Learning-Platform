@@ -47,6 +47,18 @@ export const TILE_NAV_ITEMS = [
     iconBg: 'bg-slate-800',
   },
   {
+    id: 'notes',
+    label: 'Notes',
+    icon: 'notes',
+    iconBg: 'bg-amber-600',
+  },
+  {
+    id: 'meetings',
+    label: 'Meetings',
+    icon: 'meetings',
+    iconBg: 'bg-cyan-600',
+  },
+  {
     id: 'profile',
     label: 'Profile',
     icon: 'profile',
@@ -54,7 +66,14 @@ export const TILE_NAV_ITEMS = [
   },
 ]
 
-export const IMPLEMENTED_TILE_IDS = new Set(['syllabus', 'profile'])
+export const IMPLEMENTED_TILE_IDS = new Set([
+  'syllabus',
+  'tasks',
+  'assessments',
+  'notes',
+  'profile',
+  'daily-puzzle',
+])
 
 export const WORKSPACE_PAGES = [
   HOME_PAGE,

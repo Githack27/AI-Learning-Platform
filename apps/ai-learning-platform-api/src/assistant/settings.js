@@ -4,7 +4,7 @@ import * as a from '../db/assistant-schema.js'
 import { users } from '../db/schema.js'
 import { seal, unseal } from './secrets.js'
 import { fetchModels, providerById, providers } from './providers.js'
-import { fail } from '../validation.js'
+import { fail } from '../http/validation.js'
 export async function getSettings(db, userId) {
   const [settings] = await db
     .select()

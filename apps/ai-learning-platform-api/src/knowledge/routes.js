@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { randomUUID, createHash } from 'node:crypto'
 import * as k from '../db/knowledge-schema.js'
 import * as t from '../db/schema.js'
-import { authenticatedUser } from '../auth.js'
-import { parse, fail } from '../validation.js'
+import { authenticatedUser } from '../auth/routes.js'
+import { parse, fail } from '../http/validation.js'
 import {
   criteriaSchema,
   classificationSchema,
