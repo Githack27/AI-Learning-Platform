@@ -190,8 +190,8 @@ export async function searchConversations(db, userId, query) {
     date = recallDateRange(query),
     id = query.match(uuid)?.[0],
     q = sql`to_tsquery('english',${terms || 'zzemptyrecallqueryzz'})`
-  return db.execute(sql`SELECT c.id,c.title,c.updated_at AS "updatedAt" FROM chat_conversations c WHERE c.user_id=${userId}
+  return db.execute(sql`SELECT c.id,c.title,(c.pinned_at IS NOT NULL) AS pinned,c.pinned_at AS "pinnedAt",c.updated_at AS "updatedAt" FROM chat_conversations c WHERE c.user_id=${userId}
     ${date ? sql`AND EXISTS(SELECT 1 FROM chat_turns d WHERE d.conversation_id=c.id AND d.status='COMPLETE' AND d.created_at>=${date.from.toISOString()} AND d.created_at<${date.to.toISOString()})` : sql``}
     AND (${id ? sql`c.id=${id} OR` : sql``} ${!terms && date ? sql`true OR` : sql``} position(lower(${query.trim().slice(0, 200)}) in lower(c.title))>0 OR c.search_vector @@ ${q} OR EXISTS(SELECT 1 FROM chat_turns t WHERE t.conversation_id=c.id AND t.status='COMPLETE' AND t.search_vector @@ ${q}))
-    ORDER BY ts_rank_cd(c.search_vector,${q}) DESC,c.updated_at DESC LIMIT 50`)
+    ORDER BY (c.pinned_at IS NOT NULL) DESC, ts_rank_cd(c.search_vector,${q}) DESC, c.updated_at DESC LIMIT 50`)
 }

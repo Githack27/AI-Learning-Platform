@@ -24,6 +24,8 @@ export function registerLookupRoutes(app, db) {
       'subjects',
       'industries',
       'experience_ranges',
+      'school_groups',
+      'school_group_subjects',
     ]
     const rows = await Promise.all([
       active(t.learnerTypes, t.learnerTypes.id),
@@ -38,6 +40,19 @@ export function registerLookupRoutes(app, db) {
         .select()
         .from(t.experienceRanges)
         .orderBy(asc(t.experienceRanges.min_years)),
+      active(t.schoolGroups),
+      db
+        .select({
+          groupId: t.schoolGroupSubjects.school_group_id,
+          subjectId: t.subjects.id,
+          name: t.subjects.name,
+          included: t.schoolGroupSubjects.is_included,
+        })
+        .from(t.schoolGroupSubjects)
+        .innerJoin(
+          t.subjects,
+          eq(t.subjects.id, t.schoolGroupSubjects.subject_id),
+        ),
     ])
     cached = Object.fromEntries(keys.map((key, i) => [key, rows[i]]))
     expires = Date.now() + 60000

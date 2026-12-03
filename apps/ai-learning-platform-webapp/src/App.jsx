@@ -239,6 +239,8 @@ export default function App() {
     setErrors({})
   }
   function changeDetails(changes) {
+    if (Object.hasOwn(changes, 'school_class_id'))
+      changes = { ...changes, school_group_id: null }
     setProfiles((prev) => ({ ...prev, [type]: { ...prev[type], ...changes } }))
   }
   function goBack(target) {
@@ -248,6 +250,23 @@ export default function App() {
     requestAnimationFrame(() => heading.current?.focus())
   }
   function validateStep() {
+    if (
+      step === 1 &&
+      type === 'SCHOOL' &&
+      ['CLASS_11', 'CLASS_12'].includes(
+        options.school_classes.find(
+          (c) => c.id === Number(details.school_class_id),
+        )?.code,
+      ) &&
+      !details.school_group_id
+    ) {
+      setErrors({
+        'profile.details.school_group_id': 'Choose your subject group.',
+      })
+      setError('Please choose your subject group.')
+      return false
+    }
+
     if (step === 0 && account.password !== account.confirm_password) {
       setErrors({ 'account.confirm_password': 'Your passwords do not match.' })
       setError('Please confirm your password.')
@@ -333,6 +352,7 @@ export default function App() {
       <LearningWorkspace
         user={session.user}
         session={session}
+        onSessionUpdate={setSession}
         onSignOut={signOut}
         busy={busy}
         error={error}

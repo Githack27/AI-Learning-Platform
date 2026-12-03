@@ -1,9 +1,23 @@
+import { ensureNoActiveQuiz } from '../quiz/service.js'
 import { recallContext, searchConversations } from './recall.js'
 import { enqueueConversationMemory } from './memory-worker.js'
 import { learningHistory } from './learning-history.js'
 import { assessmentJobs } from '../db/assessment-schema.js'
+import {
+  learningEpisodes,
+  conversationMemoryJobs,
+} from '../db/memory-schema.js'
 import { randomUUID } from 'node:crypto'
-import { and, eq, desc, gt, sql, getTableColumns } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  desc,
+  gt,
+  inArray,
+  sql,
+  getTableColumns,
+} from 'drizzle-orm'
 import { z } from 'zod'
 import { authenticatedUser } from '../auth/routes.js'
 import { fail } from '../http/validation.js'
@@ -24,6 +38,7 @@ import {
 import { assistantCache } from './cache.js'
 import { retrieveContext, followupSourceIds } from './retrieval.js'
 import {
+  detachAttachmentsFromConversations,
   linkAttachmentsToConversation,
   registerAttachmentRoutes,
   retrieveAttachmentContext,
@@ -69,6 +84,20 @@ const chatSchema = z
     message: z.string().trim().min(1).max(8000),
     attachmentIds: z.array(z.uuid()).max(5).optional(),
     workspace: workspaceSchema.optional(),
+  })
+  .strict()
+const updateConversationSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120).optional(),
+    pinned: z.boolean().optional(),
+  })
+  .strict()
+  .refine((data) => data.title !== undefined || data.pinned !== undefined, {
+    message: 'Supply title or pinned status to update.',
+  })
+const bulkDeleteConversationsSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1).max(100),
   })
   .strict()
 export function usageFor(raw, input, output, limit) {
@@ -179,6 +208,111 @@ const turnResult = (turn) => ({
     repliedAt: turn.completed_at || turn.created_at || null,
   },
 })
+
+const formatTurnMessages = (turns) =>
+  turns.flatMap((turn) => [
+    {
+      id: turn.id + '-user',
+      role: 'user',
+      content: turn.user_content,
+      createdAt: turn.created_at || null,
+      ...(turn.usage?.attachments?.length
+        ? { attachments: turn.usage.attachments }
+        : {}),
+    },
+    turnResult(turn).message,
+  ])
+
+async function deleteOwnedConversations(db, userId, rawIds) {
+  const ids = [...new Set(rawIds)]
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+    const owned = await tx
+      .select({
+        id: a.chatConversations.id,
+        compacting: a.chatConversations.compacting,
+        updatedAt: a.chatConversations.updated_at,
+      })
+      .from(a.chatConversations)
+      .where(
+        and(
+          eq(a.chatConversations.user_id, userId),
+          inArray(a.chatConversations.id, ids),
+        ),
+      )
+      .for('update')
+    if (!owned.length) return []
+    const ownedIds = owned.map((row) => row.id)
+    const [pending] = await tx
+      .select({ id: a.chatTurns.id })
+      .from(a.chatTurns)
+      .where(
+        and(
+          inArray(a.chatTurns.conversation_id, ownedIds),
+          eq(a.chatTurns.status, 'PENDING'),
+          gt(a.chatTurns.created_at, new Date(Date.now() - 660000)),
+        ),
+      )
+      .limit(1)
+    if (
+      pending ||
+      owned.some(
+        (row) =>
+          row.compacting &&
+          Date.now() - new Date(row.updatedAt).getTime() < 120000,
+      )
+    )
+      fail(
+        'Wait for the current response or compaction to finish before deleting.',
+        409,
+      )
+    const turns = await tx
+      .select({ id: a.chatTurns.id })
+      .from(a.chatTurns)
+      .where(inArray(a.chatTurns.conversation_id, ownedIds))
+    const turnIds = turns.map((turn) => turn.id)
+    if (turnIds.length) {
+      await tx
+        .delete(learningEpisodes)
+        .where(
+          and(
+            eq(learningEpisodes.user_id, userId),
+            inArray(learningEpisodes.turn_id, turnIds),
+          ),
+        )
+      await tx
+        .delete(assessmentJobs)
+        .where(
+          and(
+            eq(assessmentJobs.kind, 'TRACK'),
+            inArray(assessmentJobs.id, turnIds),
+          ),
+        )
+    }
+    await tx
+      .delete(conversationMemoryJobs)
+      .where(inArray(conversationMemoryJobs.conversation_id, ownedIds))
+    const [profile] = await tx
+      .select({ id: learnerProfiles.id })
+      .from(learnerProfiles)
+      .where(eq(learnerProfiles.user_id, userId))
+    if (profile)
+      await detachAttachmentsFromConversations(tx, profile.id, ownedIds)
+    await tx
+      .delete(a.chatConversations)
+      .where(
+        and(
+          eq(a.chatConversations.user_id, userId),
+          inArray(a.chatConversations.id, ownedIds),
+        ),
+      )
+    return ownedIds
+  })
+}
 
 export function registerAssistantRoutes(
   app,
@@ -438,16 +572,25 @@ export function registerAssistantRoutes(
   })
   app.get('/api/assistant/conversations', async (request) => {
     const user = await identity(request)
-    return db
+    const rows = await db
       .select({
         id: a.chatConversations.id,
         title: a.chatConversations.title,
+        pinnedAt: a.chatConversations.pinned_at,
         updatedAt: a.chatConversations.updated_at,
       })
       .from(a.chatConversations)
       .where(eq(a.chatConversations.user_id, user.id))
-      .orderBy(desc(a.chatConversations.updated_at))
+      .orderBy(
+        desc(sql`${a.chatConversations.pinned_at} IS NOT NULL`),
+        desc(a.chatConversations.pinned_at),
+        desc(a.chatConversations.updated_at),
+      )
       .limit(50)
+    return rows.map((row) => ({
+      ...row,
+      pinned: Boolean(row.pinnedAt),
+    }))
   })
   app.get('/api/assistant/conversations/:id', async (request) => {
     const user = await identity(request),
@@ -512,6 +655,8 @@ export function registerAssistantRoutes(
       ).reverse()
     return {
       id,
+      pinned: Boolean(conversation.pinned_at),
+      pinnedAt: conversation.pinned_at,
       updatedAt: conversation.updated_at,
       focusedTurnId: anchorId,
       compactedAt:
@@ -522,18 +667,93 @@ export function registerAssistantRoutes(
           ? conversation.memory.compactedAt
           : null,
       title: conversation.title,
-      messages: turns.flatMap((turn) => [
-        {
-          id: turn.id + '-user',
-          role: 'user',
-          content: turn.user_content,
-          ...(turn.usage?.attachments?.length
-            ? { attachments: turn.usage.attachments }
-            : {}),
-        },
-        turnResult(turn).message,
-      ]),
+      messages: formatTurnMessages(turns),
     }
+  })
+  app.get('/api/assistant/conversations/:id/export', async (request) => {
+    const user = await identity(request),
+      id = parse(z.uuid(), request.params.id)
+    const [conversation] = await db
+      .select({
+        id: a.chatConversations.id,
+        title: a.chatConversations.title,
+        pinnedAt: a.chatConversations.pinned_at,
+        createdAt: a.chatConversations.created_at,
+        updatedAt: a.chatConversations.updated_at,
+      })
+      .from(a.chatConversations)
+      .where(
+        and(
+          eq(a.chatConversations.id, id),
+          eq(a.chatConversations.user_id, user.id),
+        ),
+      )
+    if (!conversation) fail('Conversation not found.', 404)
+    const turns = await db
+      .select(turnColumns)
+      .from(a.chatTurns)
+      .where(
+        and(
+          eq(a.chatTurns.conversation_id, id),
+          eq(a.chatTurns.status, 'COMPLETE'),
+        ),
+      )
+      .orderBy(asc(a.chatTurns.created_at), asc(a.chatTurns.id))
+    return {
+      id: conversation.id,
+      title: conversation.title,
+      pinned: Boolean(conversation.pinnedAt),
+      pinnedAt: conversation.pinnedAt,
+      createdAt: conversation.createdAt,
+      updatedAt: conversation.updatedAt,
+      messages: formatTurnMessages(turns),
+    }
+  })
+  app.patch('/api/assistant/conversations/:id', async (request) => {
+    const user = await identity(request),
+      id = parse(z.uuid(), request.params.id),
+      body = parse(updateConversationSchema, request.body)
+    const updates = {
+      ...(body.title !== undefined
+        ? { title: body.title.replace(/\s+/g, ' ').trim() }
+        : {}),
+      ...(body.pinned !== undefined
+        ? { pinned_at: body.pinned ? new Date() : null }
+        : {}),
+    }
+    const [updated] = await db
+      .update(a.chatConversations)
+      .set(updates)
+      .where(
+        and(
+          eq(a.chatConversations.id, id),
+          eq(a.chatConversations.user_id, user.id),
+        ),
+      )
+      .returning({
+        id: a.chatConversations.id,
+        title: a.chatConversations.title,
+        pinnedAt: a.chatConversations.pinned_at,
+        updatedAt: a.chatConversations.updated_at,
+      })
+    if (!updated) fail('Conversation not found.', 404)
+    return {
+      ...updated,
+      pinned: Boolean(updated.pinnedAt),
+    }
+  })
+  app.delete('/api/assistant/conversations/:id', async (request) => {
+    const user = await identity(request),
+      id = parse(z.uuid(), request.params.id)
+    const deletedIds = await deleteOwnedConversations(db, user.id, [id])
+    if (!deletedIds.length) fail('Conversation not found.', 404)
+    return { deletedId: id }
+  })
+  app.delete('/api/assistant/conversations', async (request) => {
+    const user = await identity(request),
+      body = parse(bulkDeleteConversationsSchema, request.body)
+    const deletedIds = await deleteOwnedConversations(db, user.id, body.ids)
+    return { deletedIds }
   })
   app.post(
     '/api/assistant/documents/:id/summary',
@@ -585,6 +805,7 @@ export function registerAssistantRoutes(
     withChatSlot(async (request, reply) => {
       const user = await identity(request),
         body = parse(chatSchema, request.body)
+      await ensureNoActiveQuiz(db, user.id)
       const credentials = await providerCredentials(db, user.id)
       let turn = await db.transaction(async (tx) => {
         await tx

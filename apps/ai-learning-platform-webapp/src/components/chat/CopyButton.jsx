@@ -58,12 +58,12 @@ export default function CopyButton({ text, label = 'Copy', className = '' }) {
       aria-label={title}
       title={title}
       onClick={copy}
-      className={`md-copy-button inline-grid size-6.5 shrink-0 place-items-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 ${className}`}
+      className={`md-copy-button inline-grid size-7 shrink-0 place-items-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 ${className}`}
     >
       {status === 'copied' ? (
-        <CheckIcon className="h-3.5 w-3.5 text-emerald-600" />
+        <CheckIcon className="h-4 w-4 text-emerald-600" />
       ) : (
-        <CopyIcon className="h-3.5 w-3.5" />
+        <CopyIcon className="h-4 w-4" />
       )}
       <span className="sr-only" role="status">
         {status === 'copied'

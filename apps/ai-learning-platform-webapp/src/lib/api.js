@@ -1,12 +1,14 @@
 export async function api(path, { body, signal, ...options } = {}) {
+  const method = String(options.method || 'GET').toUpperCase()
+  const needsCsrf =
+    body !== undefined || ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
   const response = await fetch(`/api${path}`, {
     credentials: 'same-origin',
     signal: signal || AbortSignal.timeout(20000),
     ...options,
     headers: {
-      ...(body !== undefined
-        ? { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }
-        : {}),
+      ...(needsCsrf ? { 'X-CSRF-Protection': '1' } : {}),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

@@ -1,7 +1,12 @@
 import { and, eq, gt, lt, or, sql } from 'drizzle-orm'
 import * as t from '../db/schema.js'
 import { publicUser, readProfile } from './profile.js'
-import { registrationSchema, loginSchema, parse, fail } from '../http/validation.js'
+import {
+  registrationSchema,
+  loginSchema,
+  parse,
+  fail,
+} from '../http/validation.js'
 import {
   hashPassword,
   verifyPassword,
@@ -41,12 +46,27 @@ async function validateReferences(db, data) {
       d.education_board_id,
       p + 'education_board_id',
     )
-    await requireLookup(
+    const schoolClass = await requireLookup(
       db,
       t.schoolClasses,
       d.school_class_id,
       p + 'school_class_id',
     )
+    if (['CLASS_11', 'CLASS_12'].includes(schoolClass.code)) {
+      if (!d.school_group_id)
+        fail('Choose your subject group.', 400, p + 'school_group_id')
+      await requireLookup(
+        db,
+        t.schoolGroups,
+        d.school_group_id,
+        p + 'school_group_id',
+      )
+    } else if (d.school_group_id != null)
+      fail(
+        'Subject groups apply only to Classes 11 and 12.',
+        400,
+        p + 'school_group_id',
+      )
   }
   if (type === 'COLLEGE' || type === 'GRADUATE') {
     const key = type === 'COLLEGE' ? 'degree_type_id' : 'highest_degree_type_id'
@@ -151,8 +171,10 @@ export async function authenticatedUser(db, request) {
   const token = request.cookies[sessionCookie]
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token))
     fail('Please sign in to continue.', 401)
+  const route = request.routeOptions.url || ''
+  const examAllowed = route.startsWith('/api/exams') || route.startsWith('/api/auth/')
   const [user] = await db
-    .select(publicUser)
+    .select({ ...publicUser, ...(!examAllowed && { examLocked: sql`EXISTS (SELECT 1 FROM learning_exams e WHERE e.user_id=${t.users.id} AND e.status='ACTIVE' AND e.deadline>now() AND e.camera_until>now())` }) })
     .from(t.sessions)
     .innerJoin(t.users, eq(t.users.id, t.sessions.user_id))
     .where(
@@ -164,6 +186,8 @@ export async function authenticatedUser(db, request) {
     )
     .limit(1)
   if (!user) fail('Your session has expired. Please sign in again.', 401)
+  if (user.examLocked) fail('Finish the supervised exam to use the learning workspace.', 423)
+  delete user.examLocked
   return user
 }
 export function registerAuthRoutes(

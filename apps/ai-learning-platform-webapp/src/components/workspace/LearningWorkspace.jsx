@@ -4,6 +4,7 @@ import ChatAssistant from '../chat/ChatAssistant.jsx'
 import ChatHistoryDropdown from '../chat/ChatHistoryDropdown.jsx'
 import { useChatState } from '../chat/useChatState.js'
 import HomePage from '../pages/home/HomePage.jsx'
+const ExamsPage = lazy(() => import('../pages/exams/ExamsPage.jsx'))
 import { HOME_PAGE, WORKSPACE_PAGES } from '../pages/navItems.js'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import SyllabusPage from '../pages/syllabus/SyllabusPage.jsx'
@@ -16,6 +17,7 @@ import DailyPuzzlePage from '../pages/puzzle/DailyPuzzlePage.jsx'
 import { useAssistantSettings } from '../chat/useAssistantSettings.js'
 import HomeworkNotifications from '../pages/tasks/HomeworkNotifications.jsx'
 
+const QuizPage = lazy(() => import('../pages/quiz/QuizPage.jsx'))
 const CodeEditorPage = lazy(() => import('../pages/code/CodeEditorPage.jsx'))
 
 /**
@@ -25,6 +27,7 @@ const CodeEditorPage = lazy(() => import('../pages/code/CodeEditorPage.jsx'))
 export default function LearningWorkspace({
   user,
   session,
+  onSessionUpdate,
   onSignOut,
   busy,
   error,
@@ -80,11 +83,17 @@ export default function LearningWorkspace({
       <ChatHistoryDropdown
         conversations={chat.conversations}
         activeId={chat.activeId}
+        busy={chat.busy}
         onSelectConversation={chat.selectConversation}
         onNewConversation={chat.startNewConversation}
+        onTogglePin={chat.togglePinConversation}
+        onRenameConversation={chat.renameConversation}
+        onExportConversation={chat.exportConversation}
+        onDeleteConversation={chat.deleteConversation}
+        onBulkDeleteConversations={chat.bulkDeleteConversations}
       />
       <span
-        className="mx-0.5 h-4 w-px shrink-0 bg-slate-200"
+        className="mx-0.5 h-5 w-px shrink-0 bg-slate-200"
         aria-hidden="true"
       />
       <PagesDropdown
@@ -104,6 +113,8 @@ export default function LearningWorkspace({
         error={error}
         rightTitle={title}
         revealRight={revealRight}
+        minLeftPx={420}
+        minRightPx={360}
         leftHeaderRight={
           <button
             type="button"
@@ -111,15 +122,15 @@ export default function LearningWorkspace({
             title="Assistant settings"
             aria-pressed={page === 'settings'}
             onClick={() => navigate('settings')}
-            className={`grid size-8 place-items-center rounded-lg transition-colors ${page === 'settings' ? 'bg-indigo-50 text-brand' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}
+            className={`grid size-8.5 place-items-center rounded-lg transition-colors ${page === 'settings' ? 'bg-indigo-50 text-brand' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}
           >
             <svg
-              width="18"
-              height="18"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.65"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -134,23 +145,23 @@ export default function LearningWorkspace({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="grid size-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
+                className="grid size-8.5 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"
                 aria-label="Back to Home"
                 onClick={() => navigate('home')}
               >
                 <svg
-                  width="18"
-                  height="18"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.7"
+                  strokeWidth="1.75"
                   aria-hidden="true"
                 >
                   <path d="m10 5-7 7 7 7M3 12h18" />
                 </svg>
               </button>
-              <span className="text-sm font-semibold text-slate-700">
+              <span className="text-[15px] font-semibold text-slate-700">
                 {title}
               </span>
             </div>
@@ -206,6 +217,18 @@ export default function LearningWorkspace({
                 chat.focusInput()
               }}
             />
+          ) : page === 'exams' ? (
+            <Suspense fallback={<p className="p-8 text-sm text-slate-500">Opening examination hall…</p>}>
+              <ExamsPage key={user.id} user={user} />
+            </Suspense>
+          ) : page === 'quiz' ? (
+            <Suspense
+              fallback={
+                <p className="p-8 text-sm text-slate-500">Loading quiz...</p>
+              }
+            >
+              <QuizPage user={user} onOpenProfile={() => navigate('profile')} />
+            </Suspense>
           ) : page === 'code-editor' ? (
             <Suspense
               fallback={
@@ -235,7 +258,11 @@ export default function LearningWorkspace({
               onContextChange={reportNoteContext}
             />
           ) : page === 'profile' ? (
-            <ProfilePage user={user} session={session} />
+            <ProfilePage
+              user={user}
+              session={session}
+              onSessionUpdate={onSessionUpdate}
+            />
           ) : page === 'daily-puzzle' ? (
             <DailyPuzzlePage />
           ) : (

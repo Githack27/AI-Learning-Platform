@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import * as t from '../db/schema.js'
 import { fail } from '../http/validation.js'
 
@@ -30,6 +30,10 @@ async function learnerDetails(db, profile) {
           board_code: t.educationBoards.code,
           class: t.schoolClasses.name,
           class_code: t.schoolClasses.code,
+          school_class_id: t.schoolDetails.school_class_id,
+          school_group_id: t.schoolDetails.school_group_id,
+          group: t.schoolGroups.name,
+          group_code: t.schoolGroups.code,
           academic_start_year: t.schoolDetails.academic_start_year,
           academic_end_year: t.schoolDetails.academic_end_year,
           ...institution,
@@ -42,6 +46,10 @@ async function learnerDetails(db, profile) {
         .innerJoin(
           t.schoolClasses,
           eq(t.schoolClasses.id, t.schoolDetails.school_class_id),
+        )
+        .leftJoin(
+          t.schoolGroups,
+          eq(t.schoolGroups.id, t.schoolDetails.school_group_id),
         )
         .leftJoin(
           t.institutions,
@@ -130,7 +138,21 @@ async function learnerDetails(db, profile) {
     default:
       return null
   }
-  return (await query.limit(1))[0] || null
+  const details = (await query.limit(1))[0] || null
+  if (details?.school_group_id) {
+    // The profile reader exposes the core included subjects, not user interests.
+    details.group_subjects = await db
+      .select({ code: t.subjects.code, name: t.subjects.name })
+      .from(t.schoolGroupSubjects)
+      .innerJoin(
+        t.subjects,
+        eq(t.subjects.id, t.schoolGroupSubjects.subject_id),
+      )
+      .where(
+        sql`${t.schoolGroupSubjects.school_group_id} = ${details.school_group_id} AND ${t.schoolGroupSubjects.is_included}`,
+      )
+  }
+  return details
 }
 
 export async function readProfile(db, user) {

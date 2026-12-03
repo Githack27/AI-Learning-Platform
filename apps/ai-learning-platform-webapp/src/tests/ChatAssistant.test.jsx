@@ -50,7 +50,57 @@ beforeEach(() => {
       settings = { ...settings, ...options.body, version: settings.version + 1 }
       return settings
     }
+    if (path.startsWith('/assistant/conversations/search?')) {
+      const q = decodeURIComponent(path.split('?q=')[1] || '').toLowerCase()
+      return history.filter((row) => row.title.toLowerCase().includes(q))
+    }
+    if (
+      path.startsWith('/assistant/conversations/') &&
+      path.endsWith('/export')
+    ) {
+      const id = path.split('/')[3]
+      return history.find((row) => row.id === id)
+    }
+    if (path === '/assistant/conversations' && options.method === 'DELETE') {
+      const removed = new Set(options.body?.ids || [])
+      history = history.filter((row) => !removed.has(row.id))
+      return { deletedIds: [...removed] }
+    }
     if (path === '/assistant/conversations') return history
+    if (
+      path.startsWith('/assistant/conversations/') &&
+      options.method === 'PATCH'
+    ) {
+      const id = path.split('/').at(-1)
+      let updated = null
+      history = history.map((row) => {
+        if (row.id !== id) return row
+        updated = {
+          ...row,
+          ...(options.body?.title !== undefined
+            ? { title: options.body.title }
+            : {}),
+          ...(options.body?.pinned !== undefined
+            ? {
+                pinned: options.body.pinned,
+                pinnedAt: options.body.pinned
+                  ? '2026-12-03T10:00:00Z'
+                  : null,
+              }
+            : {}),
+        }
+        return updated
+      })
+      return updated
+    }
+    if (
+      path.startsWith('/assistant/conversations/') &&
+      options.method === 'DELETE'
+    ) {
+      const id = path.split('/').at(-1)
+      history = history.filter((row) => row.id !== id)
+      return { deletedId: id }
+    }
     if (path.startsWith('/assistant/conversations/'))
       return history.find((row) => row.id === path.split('/').at(-1))
     if (path === '/assistant/chat') {
@@ -88,6 +138,10 @@ beforeEach(() => {
       history = [conversation, ...history.filter((row) => row.id !== id)]
       return { conversationId: id, message }
     }
+    if (path === '/notes' || path === '/tasks' || path === '/assessments')
+      return { items: [] }
+    if (path === '/puzzles/daily') return { progress: null }
+    if (path === '/activity') return null
     return []
   })
 })
@@ -476,5 +530,171 @@ test('supports safe file attachments via +, rejects >100MB and script/bash files
     expect(within(log).getByText('notes.txt')).toBeTruthy()
   } finally {
     fetchSpy.mockRestore()
+  }
+})
+
+test('pins to top section, renames inline, exports Markdown, deletes record, and bulk-deletes selected chats', async () => {
+  const user = userEvent.setup()
+  const now = '2026-12-03T09:00:00Z'
+  const idOne = '11111111-1111-4111-8111-111111111111'
+  const idTwo = '22222222-2222-4222-8222-222222222222'
+  history = [
+    {
+      id: idOne,
+      title: 'Build the win-back list',
+      pinned: false,
+      pinnedAt: null,
+      updatedAt: now,
+      messages: [
+        { id: 'm1-user', role: 'user', content: 'Hello tutor' },
+        { id: 'm1-assistant', role: 'assistant', content: 'Hi learner' },
+      ],
+    },
+    {
+      id: idTwo,
+      title: 'Can you do a web search',
+      pinned: false,
+      pinnedAt: null,
+      updatedAt: now,
+      messages: [
+        { id: 'm2-user', role: 'user', content: 'Explain Ohm law' },
+        { id: 'm2-assistant', role: 'assistant', content: 'V = I * R.' },
+      ],
+    },
+  ]
+
+  const capturedBlobs = []
+  const createObjectURL = vi.fn((blob) => {
+    capturedBlobs.push(blob)
+    return 'blob:mock-md'
+  })
+  const revokeObjectURL = vi.fn()
+  const originalCreateObjectURL = URL.createObjectURL
+  const originalRevokeObjectURL = URL.revokeObjectURL
+  URL.createObjectURL = createObjectURL
+  URL.revokeObjectURL = revokeObjectURL
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => {})
+
+  try {
+    render(<LearningWorkspace user={userFixture} onSignOut={vi.fn()} />)
+    const trigger = screen.getByRole('button', { name: /Personal Assistant/ })
+    await waitFor(() => expect(trigger.textContent).toContain('2'))
+
+    await user.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Chat histories' })
+    expect(within(dialog).queryByText('PINNED')).toBeNull()
+    expect(within(dialog).getByText('RECENT')).toBeTruthy()
+
+    // Verify hovering left icon turns into checkbox & right shows Pin, Edit, Export, Delete.
+    const firstRow = within(dialog)
+      .getByRole('button', { name: /Build the win-back list/ })
+      .closest('li')
+    await user.click(within(firstRow).getByRole('button', { name: 'Pin the chat' }))
+
+    await waitFor(() => {
+      expect(within(dialog).getByText('PINNED')).toBeTruthy()
+      expect(within(dialog).getByText('OLDER')).toBeTruthy()
+    })
+    expect(
+      within(dialog).getByRole('button', { name: 'Unpin the chat' }),
+    ).toBeTruthy()
+
+    // Pressing Escape cancels inline edit without closing the dialog.
+    await user.click(
+      within(
+        within(dialog)
+          .getByRole('button', { name: /Build the win-back list/ })
+          .closest('li'),
+      ).getByRole('button', { name: 'Edit' }),
+    )
+    const canceledEdit = within(dialog).getByRole('textbox', {
+      name: 'Edit conversation title',
+    })
+    await user.type(canceledEdit, 'Temporary{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Chat histories' })).toBeTruthy()
+    expect(
+      within(dialog).getByRole('button', { name: /Build the win-back list/ }),
+    ).toBeTruthy()
+
+    // Confirm inline title rename with Enter.
+    await user.click(
+      within(
+        within(dialog)
+          .getByRole('button', { name: /Build the win-back list/ })
+          .closest('li'),
+      ).getByRole('button', { name: 'Edit' }),
+    )
+    const editBox = within(dialog).getByRole('textbox', {
+      name: 'Edit conversation title',
+    })
+    await user.clear(editBox)
+    await user.type(editBox, 'Renamed chat title{Enter}')
+    await within(dialog).findByRole('button', { name: /Renamed chat title/ })
+
+    // Export as Markdown fetches /export and downloads formatted Markdown.
+    const renamedRow = within(dialog)
+      .getByRole('button', { name: /Renamed chat title/ })
+      .closest('li')
+    await user.click(
+      within(renamedRow).getByRole('button', { name: 'Export as Markdown' }),
+    )
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1))
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+    const exportedText = await capturedBlobs[0].text()
+    expect(exportedText).toContain('# Renamed chat title')
+    expect(exportedText).toContain('## You\n\nHello tutor')
+    expect(exportedText).toContain('## Personal Assistant\n\nHi learner')
+
+    // Open the renamed chat first, then delete it and confirm active log clears.
+    await user.click(
+      within(dialog).getByRole('button', { name: /Renamed chat title/ }),
+    )
+    await within(screen.getByRole('log', { name: 'Chat messages' })).findByText(
+      'Hi learner',
+    )
+    await user.click(trigger)
+    const reopenedDialog = screen.getByRole('dialog', { name: 'Chat histories' })
+    const rowToDelete = within(reopenedDialog)
+      .getByRole('button', { name: /Renamed chat title/ })
+      .closest('li')
+    await user.click(within(rowToDelete).getByRole('button', { name: 'Delete' }))
+    await waitFor(() =>
+      expect(
+        within(reopenedDialog).queryByRole('button', {
+          name: /Renamed chat title/,
+        }),
+      ).toBeNull(),
+    )
+    expect(screen.queryByRole('log', { name: 'Chat messages' })).toBeNull()
+
+    // Select checkbox toggles selection bar with count and Delete selected.
+    const checkbox = within(reopenedDialog).getByRole('checkbox', {
+      name: 'Select Can you do a web search',
+    })
+    await user.click(checkbox)
+    expect(within(reopenedDialog).getByText('1 selected')).toBeTruthy()
+    await user.click(
+      within(reopenedDialog).getByRole('button', {
+        name: 'Clear selected conversations',
+      }),
+    )
+    expect(within(reopenedDialog).queryByText('Delete selected')).toBeNull()
+
+    await user.click(checkbox)
+    const deleteSelectedBtn = within(reopenedDialog).getByRole('button', {
+      name: 'Delete selected',
+    })
+    await user.click(deleteSelectedBtn)
+    await waitFor(() =>
+      expect(
+        within(reopenedDialog).getByText('No conversations yet.'),
+      ).toBeTruthy(),
+    )
+  } finally {
+    clickSpy.mockRestore()
+    URL.createObjectURL = originalCreateObjectURL
+    URL.revokeObjectURL = originalRevokeObjectURL
   }
 })

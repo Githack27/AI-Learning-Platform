@@ -1,3 +1,4 @@
+import SchoolGroupEditor from './SchoolGroupEditor.jsx'
 function getInitials(firstName, lastName) {
   return [firstName, lastName]
     .filter(Boolean)
@@ -84,7 +85,7 @@ function InterestScale({ level }) {
  * Displays the authenticated learner's account details, profile type,
  * study preferences, goals, and subject interests.
  */
-export default function ProfilePage({ user, session }) {
+export default function ProfilePage({ user, session, onSessionUpdate }) {
   const account = session?.user || user || {}
   const profile = session?.profile || null
   const preferences = session?.preferences || null
@@ -148,8 +149,7 @@ export default function ProfilePage({ user, session }) {
           Profile
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-          Your account information, learner setup, goals, and subject
-          interests.
+          Your account information, learner setup, goals, and subject interests.
         </p>
       </div>
 
@@ -191,6 +191,7 @@ export default function ProfilePage({ user, session }) {
         </div>
       </ProfileCard>
 
+      <SchoolGroupEditor session={session} onUpdate={onSessionUpdate} />
       <ProfileCard title="Account details">
         <DetailGrid items={accountItems} />
       </ProfileCard>
@@ -215,9 +216,7 @@ export default function ProfilePage({ user, session }) {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-slate-500">
-            No learning goals added yet.
-          </p>
+          <p className="text-xs text-slate-500">No learning goals added yet.</p>
         )}
       </ProfileCard>
 

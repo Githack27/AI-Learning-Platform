@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from redis.asyncio import Redis
+from .proctor import router as proctor_router
 
 
 @asynccontextmanager
@@ -36,6 +37,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AI Learning Platform — Python Services", lifespan=lifespan)
+app.include_router(proctor_router)
 extract_semaphore = asyncio.Semaphore(1)
 assessment_semaphore = extract_semaphore
 

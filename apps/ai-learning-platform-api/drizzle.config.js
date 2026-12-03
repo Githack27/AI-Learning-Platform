@@ -11,6 +11,8 @@ export default defineConfig({
     './src/db/assessment-schema.js',
     './src/db/memory-schema.js',
     './src/db/notes-schema.js',
+    './src/db/quiz-schema.js',
+    './src/db/exam-schema.js',
   ],
   out: './drizzle',
   dbCredentials: { url: process.env.DATABASE_URL || '' },

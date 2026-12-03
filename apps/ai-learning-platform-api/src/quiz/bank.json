@@ -1,0 +1,1502 @@
+[
+  {
+    "subject": "ENGLISH",
+    "grade": 11,
+    "chapter": "Grammar",
+    "prompt": "Choose the correct sentence.",
+    "answer": "She has completed her work.",
+    "distractors": [
+      "She have completed her work.",
+      "She having completed her work.",
+      "She complete her work yesterday."
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 11,
+    "chapter": "Grammar",
+    "prompt": "Choose the passive form of: The students completed the project.",
+    "answer": "The project was completed by the students.",
+    "distractors": [
+      "The project completed the students.",
+      "The students were completed by the project.",
+      "The project is completing the students."
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 11,
+    "chapter": "Writing",
+    "prompt": "Which feature makes a formal report more reliable?",
+    "answer": "Facts supported by clearly identified evidence",
+    "distractors": [
+      "Unverified rumours",
+      "Personal insults",
+      "Invented quotations"
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 11,
+    "chapter": "Reading",
+    "prompt": "An inference should be based primarily on which of these?",
+    "answer": "Evidence and clues in the passage",
+    "distractors": [
+      "The length of the passage",
+      "An unrelated opinion",
+      "The number of headings"
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 12,
+    "chapter": "Grammar",
+    "prompt": "Choose the correct sentence.",
+    "answer": "She has completed her work.",
+    "distractors": [
+      "She have completed her work.",
+      "She having completed her work.",
+      "She complete her work yesterday."
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 12,
+    "chapter": "Grammar",
+    "prompt": "Choose the passive form of: The students completed the project.",
+    "answer": "The project was completed by the students.",
+    "distractors": [
+      "The project completed the students.",
+      "The students were completed by the project.",
+      "The project is completing the students."
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 12,
+    "chapter": "Writing",
+    "prompt": "Which feature makes a formal report more reliable?",
+    "answer": "Facts supported by clearly identified evidence",
+    "distractors": [
+      "Unverified rumours",
+      "Personal insults",
+      "Invented quotations"
+    ]
+  },
+  {
+    "subject": "ENGLISH",
+    "grade": 12,
+    "chapter": "Reading",
+    "prompt": "An inference should be based primarily on which of these?",
+    "answer": "Evidence and clues in the passage",
+    "distractors": [
+      "The length of the passage",
+      "An unrelated opinion",
+      "The number of headings"
+    ]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 11,
+    "chapter": "Sets",
+    "prompt": "If A={1,2,3} and B={3,4}, what is A intersection B?",
+    "answer": "{3}",
+    "distractors": ["{1,2,3,4}", "{1,2}", "{}"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 11,
+    "chapter": "Trigonometry",
+    "prompt": "What is sin^2(x) + cos^2(x)?",
+    "answer": "1",
+    "distractors": ["0", "2", "sin(2x)"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 11,
+    "chapter": "Complex numbers",
+    "prompt": "What is i squared?",
+    "answer": "-1",
+    "distractors": ["1", "i", "0"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 11,
+    "chapter": "Probability",
+    "prompt": "A fair die is rolled. What is the probability of an even outcome?",
+    "answer": "1/2",
+    "distractors": ["1/3", "1/6", "2/3"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 11,
+    "chapter": "Sequences",
+    "prompt": "In an arithmetic progression, a=3 and d=4. What is the fifth term?",
+    "answer": "19",
+    "distractors": ["15", "23", "12"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 12,
+    "chapter": "Matrices",
+    "prompt": "What is the determinant of [[1,2],[3,4]]?",
+    "answer": "-2",
+    "distractors": ["2", "10", "-10"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 12,
+    "chapter": "Derivatives",
+    "prompt": "What is the derivative of x^3?",
+    "answer": "3x^2",
+    "distractors": ["x^2", "3x", "x^4/4"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 12,
+    "chapter": "Integrals",
+    "prompt": "An antiderivative of 2x is:",
+    "answer": "x^2 + C",
+    "distractors": ["2 + C", "2x^2 + C", "x + C"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 12,
+    "chapter": "Vectors",
+    "prompt": "The dot product of perpendicular vectors is:",
+    "answer": "0",
+    "distractors": ["1", "-1", "The product of their magnitudes"]
+  },
+  {
+    "subject": "MATHEMATICS",
+    "grade": 12,
+    "chapter": "Probability",
+    "prompt": "If independent events have probabilities 1/2 and 1/3, their joint probability is:",
+    "answer": "1/6",
+    "distractors": ["5/6", "2/3", "1/5"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 11,
+    "chapter": "Units",
+    "prompt": "The SI unit of force is:",
+    "answer": "newton",
+    "distractors": ["joule", "watt", "pascal"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 11,
+    "chapter": "Motion",
+    "prompt": "A body travels at a constant 5 m/s for 4 s. Its displacement is:",
+    "answer": "20 m",
+    "distractors": ["1.25 m", "9 m", "40 m"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 11,
+    "chapter": "Work and energy",
+    "prompt": "Kinetic energy of a body with mass m and speed v is:",
+    "answer": "m v^2 / 2",
+    "distractors": ["mv", "m v^2", "mgh/2"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 11,
+    "chapter": "Gravitation",
+    "prompt": "For a circular orbit, gravity provides:",
+    "answer": "Centripetal force",
+    "distractors": ["A tangential thrust", "No force", "Only friction"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 12,
+    "chapter": "Electrostatics",
+    "prompt": "The SI unit of electric charge is:",
+    "answer": "coulomb",
+    "distractors": ["volt", "ohm", "tesla"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 12,
+    "chapter": "Current electricity",
+    "prompt": "A 6 V source drives 2 A through a resistor. Its resistance is:",
+    "answer": "3 ohm",
+    "distractors": ["12 ohm", "8 ohm", "4 ohm"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 12,
+    "chapter": "Optics",
+    "prompt": "The power of a lens with focal length +0.5 m is:",
+    "answer": "+2 dioptres",
+    "distractors": ["+0.5 dioptres", "-2 dioptres", "+5 dioptres"]
+  },
+  {
+    "subject": "PHYSICS",
+    "grade": 12,
+    "chapter": "Atoms",
+    "prompt": "In the photoelectric effect, light transfers energy in:",
+    "answer": "Photons",
+    "distractors": ["Protons", "Neutrons", "Sound pulses"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 11,
+    "chapter": "Mole concept",
+    "prompt": "The number of particles in one mole is approximately:",
+    "answer": "6.022 x 10^23",
+    "distractors": ["6.022 x 10^2", "3.14 x 10^8", "9.81 x 10^3"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 11,
+    "chapter": "Atomic structure",
+    "prompt": "The maximum electrons in an s subshell is:",
+    "answer": "2",
+    "distractors": ["6", "10", "14"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 11,
+    "chapter": "Chemical bonding",
+    "prompt": "A covalent bond normally involves:",
+    "answer": "Sharing electron pairs",
+    "distractors": [
+      "Only exchanging protons",
+      "Sharing neutrons",
+      "Destroying atoms"
+    ]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 11,
+    "chapter": "Equilibrium",
+    "prompt": "A catalyst changes which aspect of a reversible reaction?",
+    "answer": "The rate of reaching equilibrium",
+    "distractors": [
+      "The equilibrium constant at fixed temperature",
+      "The conservation of mass",
+      "The chemical identity of the products"
+    ]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 12,
+    "chapter": "Solutions",
+    "prompt": "For an ideal dilute solution, osmotic pressure follows:",
+    "answer": "pi = CRT",
+    "distractors": ["pi = C/R", "pi = RT/C", "pi = C + R + T"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 12,
+    "chapter": "Electrochemistry",
+    "prompt": "Oxidation takes place at the:",
+    "answer": "Anode",
+    "distractors": ["Cathode in every cell", "Salt bridge", "Voltmeter"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 12,
+    "chapter": "Chemical kinetics",
+    "prompt": "The unit of a first-order rate constant is:",
+    "answer": "s^-1",
+    "distractors": ["mol L^-1 s^-1", "L mol^-1 s^-1", "mol^2 L^-2"]
+  },
+  {
+    "subject": "CHEMISTRY",
+    "grade": 12,
+    "chapter": "Organic chemistry",
+    "prompt": "The functional group of an aldehyde is:",
+    "answer": "-CHO",
+    "distractors": ["-COOH", "-OH", "-COO-"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 11,
+    "chapter": "Cell structure",
+    "prompt": "Which organelle is mainly associated with ATP production in aerobic respiration?",
+    "answer": "Mitochondrion",
+    "distractors": ["Golgi body", "Lysosome", "Nucleolus"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 11,
+    "chapter": "Biomolecules",
+    "prompt": "Enzymes generally act as:",
+    "answer": "Biological catalysts",
+    "distractors": ["The genetic code itself", "Cell walls", "Mineral salts"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 11,
+    "chapter": "Plant physiology",
+    "prompt": "Water is transported mainly through:",
+    "answer": "Xylem",
+    "distractors": ["Phloem", "Stomata alone", "Chlorophyll"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 11,
+    "chapter": "Human physiology",
+    "prompt": "The structural and functional unit of the kidney is the:",
+    "answer": "Nephron",
+    "distractors": ["Neuron", "Alveolus", "Villus"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 12,
+    "chapter": "Genetics",
+    "prompt": "A cross between Aa and Aa gives what expected genotype ratio?",
+    "answer": "1 AA : 2 Aa : 1 aa",
+    "distractors": ["3 AA : 1 aa", "1 AA : 1 Aa", "All Aa"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 12,
+    "chapter": "Molecular inheritance",
+    "prompt": "Which base pairs with adenine in DNA?",
+    "answer": "Thymine",
+    "distractors": ["Uracil", "Cytosine", "Guanine"]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 12,
+    "chapter": "Ecology",
+    "prompt": "Energy flow through a food chain is generally:",
+    "answer": "Unidirectional",
+    "distractors": [
+      "A perfectly closed cycle",
+      "Independent of producers",
+      "Without energy loss"
+    ]
+  },
+  {
+    "subject": "BIOLOGY",
+    "grade": 12,
+    "chapter": "Biotechnology",
+    "prompt": "PCR is primarily used to:",
+    "answer": "Amplify DNA",
+    "distractors": [
+      "Digest all proteins",
+      "Produce ATP directly",
+      "Measure blood pressure"
+    ]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "What does len([10,20,30]) return in Python?",
+    "answer": "3",
+    "distractors": ["2", "30", "6"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "Which Python collection is immutable?",
+    "answer": "Tuple",
+    "distractors": ["List", "Dictionary", "Set"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 11,
+    "chapter": "Number systems",
+    "prompt": "What is decimal 10 in binary?",
+    "answer": "1010",
+    "distractors": ["1001", "1100", "1110"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 11,
+    "chapter": "Boolean logic",
+    "prompt": "What is True and False?",
+    "answer": "False",
+    "distractors": ["True", "None", "A syntax error"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "Which keyword begins a function definition in Python?",
+    "answer": "def",
+    "distractors": ["function", "func", "define"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 12,
+    "chapter": "SQL",
+    "prompt": "Which SQL clause filters rows before grouping?",
+    "answer": "WHERE",
+    "distractors": ["HAVING", "ORDER BY", "LIMIT only"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 12,
+    "chapter": "SQL",
+    "prompt": "A primary key must be:",
+    "answer": "Unique and non-null",
+    "distractors": [
+      "Always a string",
+      "Duplicated in every row",
+      "Null in at least one row"
+    ]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 12,
+    "chapter": "Networks",
+    "prompt": "Which device routes packets between different networks?",
+    "answer": "Router",
+    "distractors": ["Keyboard", "Monitor", "Scanner"]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 12,
+    "chapter": "Data structures",
+    "prompt": "A stack follows which removal order?",
+    "answer": "Last in, first out",
+    "distractors": [
+      "First in, first out",
+      "Random only",
+      "Smallest value first"
+    ]
+  },
+  {
+    "subject": "COMPUTER_SCIENCE",
+    "grade": 12,
+    "chapter": "Python",
+    "prompt": "Which operation adds a single item to the end of a Python list?",
+    "answer": "append",
+    "distractors": ["pop", "remove", "clear"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 11,
+    "chapter": "Accounting equation",
+    "prompt": "The basic accounting equation is:",
+    "answer": "Assets = Liabilities + Capital",
+    "distractors": [
+      "Assets = Liabilities - Capital",
+      "Capital = Assets + Liabilities",
+      "Liabilities = Assets + Capital"
+    ]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 11,
+    "chapter": "Double entry",
+    "prompt": "Each accounting transaction has:",
+    "answer": "At least two corresponding effects",
+    "distractors": [
+      "Exactly one effect",
+      "No effect on balances",
+      "Only a cash effect"
+    ]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 11,
+    "chapter": "Journal",
+    "prompt": "A credit purchase of goods is normally recorded by debiting:",
+    "answer": "Purchases account",
+    "distractors": ["Cash account", "Sales account", "Capital account"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 11,
+    "chapter": "Depreciation",
+    "prompt": "Depreciation allocates the cost of a depreciable asset over its:",
+    "answer": "Useful life",
+    "distractors": ["Selling price only", "First day only", "Owner's lifetime"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 12,
+    "chapter": "Partnership",
+    "prompt": "A partnership agreement specifying the profit-sharing ratio is usually called a:",
+    "answer": "Partnership deed",
+    "distractors": ["Cash memo", "Bank statement", "Sales invoice"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 12,
+    "chapter": "Company accounts",
+    "prompt": "Money due from shareholders on shares but not yet received is called:",
+    "answer": "Calls in arrears",
+    "distractors": ["Calls in advance", "Goodwill", "Capital reserve"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 12,
+    "chapter": "Cash flow",
+    "prompt": "Cash paid to acquire machinery is generally a/an:",
+    "answer": "Investing outflow",
+    "distractors": ["Operating inflow", "Financing inflow", "Non-cash receipt"]
+  },
+  {
+    "subject": "ACCOUNTANCY",
+    "grade": 12,
+    "chapter": "Ratios",
+    "prompt": "The current ratio is:",
+    "answer": "Current assets / Current liabilities",
+    "distractors": [
+      "Total sales / Capital",
+      "Profit / Sales only",
+      "Cash / Fixed assets"
+    ]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 11,
+    "chapter": "Demand",
+    "prompt": "Other things equal, quantity demanded usually falls when price:",
+    "answer": "Rises",
+    "distractors": ["Falls", "Remains unchanged", "Is zero"]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 11,
+    "chapter": "Statistics",
+    "prompt": "The arithmetic mean is found by:",
+    "answer": "Dividing the sum by the number of observations",
+    "distractors": [
+      "Selecting the largest value",
+      "Selecting the smallest value",
+      "Adding only the middle values"
+    ]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 11,
+    "chapter": "Production",
+    "prompt": "A fixed cost in the short run:",
+    "answer": "Does not change with output within the relevant range",
+    "distractors": [
+      "Is always zero",
+      "Changes proportionally with every unit",
+      "Only exists when sales are zero"
+    ]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 11,
+    "chapter": "Statistics",
+    "prompt": "The middle observation of ordered data is the:",
+    "answer": "Median",
+    "distractors": ["Mean", "Range", "Variance"]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 12,
+    "chapter": "National income",
+    "prompt": "GDP measures production within a country during a:",
+    "answer": "Specified period",
+    "distractors": [
+      "Single instant only",
+      "Company's entire existence",
+      "Person's lifetime"
+    ]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 12,
+    "chapter": "Money",
+    "prompt": "The central bank of India is the:",
+    "answer": "Reserve Bank of India",
+    "distractors": ["State Bank of India", "SEBI", "NABARD"]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 12,
+    "chapter": "Macroeconomics",
+    "prompt": "Aggregate demand represents:",
+    "answer": "Total planned spending in an economy",
+    "distractors": [
+      "Only exports",
+      "Only government taxes",
+      "Only household saving"
+    ]
+  },
+  {
+    "subject": "ECONOMICS",
+    "grade": 12,
+    "chapter": "Budget",
+    "prompt": "Fiscal policy mainly concerns government:",
+    "answer": "Spending and taxation",
+    "distractors": [
+      "Weather forecasting",
+      "Election scheduling",
+      "School examinations only"
+    ]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 11,
+    "chapter": "Business",
+    "prompt": "The possibility of loss due to uncertainty is business:",
+    "answer": "Risk",
+    "distractors": ["Profit", "Capital", "Inventory"]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 11,
+    "chapter": "Organisation",
+    "prompt": "A sole proprietorship is owned by:",
+    "answer": "One individual",
+    "distractors": [
+      "Only the government",
+      "At least seven shareholders",
+      "Every employee equally"
+    ]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 11,
+    "chapter": "Finance",
+    "prompt": "Working capital primarily supports:",
+    "answer": "Day-to-day operations",
+    "distractors": [
+      "Only land acquisition",
+      "Only goodwill valuation",
+      "Only long-term bonds"
+    ]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 11,
+    "chapter": "Trade",
+    "prompt": "Buying and selling goods is called:",
+    "answer": "Trade",
+    "distractors": ["Extraction", "Manufacturing only", "Insurance"]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 12,
+    "chapter": "Management",
+    "prompt": "Planning primarily involves:",
+    "answer": "Deciding objectives and courses of action",
+    "distractors": [
+      "Only checking past accounts",
+      "Ignoring future changes",
+      "Eliminating all risk"
+    ]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 12,
+    "chapter": "Management",
+    "prompt": "Delegation involves assigning authority while retaining ultimate:",
+    "answer": "Accountability",
+    "distractors": ["Inventory", "Cash", "Ownership of employees"]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 12,
+    "chapter": "Marketing",
+    "prompt": "The marketing mix commonly includes product, price, place and:",
+    "answer": "Promotion",
+    "distractors": ["Profit only", "Payroll", "Patents only"]
+  },
+  {
+    "subject": "BUSINESS_STUDIES",
+    "grade": 12,
+    "chapter": "Finance",
+    "prompt": "A stock exchange facilitates trading in:",
+    "answer": "Securities",
+    "distractors": [
+      "Only consumer groceries",
+      "Only agricultural land",
+      "Only currencies printed at home"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 11,
+    "chapter": "Early societies",
+    "prompt": "Archaeology primarily studies the past through:",
+    "answer": "Material remains",
+    "distractors": [
+      "Future predictions",
+      "Only fictional stories",
+      "Only weather records"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 11,
+    "chapter": "Sources",
+    "prompt": "An inscription is usually a record written on:",
+    "answer": "A durable surface such as stone or metal",
+    "distractors": [
+      "Only moving water",
+      "Only oral speech",
+      "A mathematical graph"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 11,
+    "chapter": "Historical method",
+    "prompt": "Comparing independent sources helps a historian:",
+    "answer": "Corroborate evidence",
+    "distractors": [
+      "Avoid all interpretation",
+      "Invent missing facts",
+      "Ignore chronology"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 11,
+    "chapter": "Chronology",
+    "prompt": "Chronology concerns the:",
+    "answer": "Order of events in time",
+    "distractors": [
+      "Price of goods only",
+      "Number of languages only",
+      "Chemical composition of rocks only"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 12,
+    "chapter": "Harappan civilisation",
+    "prompt": "A prominent feature of many Harappan cities was:",
+    "answer": "Planned streets and drainage",
+    "distractors": [
+      "Electric street lighting",
+      "Modern steel skyscrapers",
+      "Steam railway terminals"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 12,
+    "chapter": "Historical sources",
+    "prompt": "Coins can help historians study:",
+    "answer": "Economic and political history",
+    "distractors": [
+      "Future election outcomes",
+      "Only modern computers",
+      "Only atmospheric pressure"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 12,
+    "chapter": "Colonial history",
+    "prompt": "A primary source is:",
+    "answer": "Evidence originating from the period being studied",
+    "distractors": [
+      "Any later fictional novel",
+      "A future prediction",
+      "An unrelated rumour"
+    ]
+  },
+  {
+    "subject": "HISTORY",
+    "grade": 12,
+    "chapter": "Historical interpretation",
+    "prompt": "A responsible historical claim should be supported by:",
+    "answer": "Evidence and source analysis",
+    "distractors": [
+      "Only repetition",
+      "Only popularity",
+      "Only personal preference"
+    ]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 11,
+    "chapter": "Earth",
+    "prompt": "Latitude measures angular distance north or south of the:",
+    "answer": "Equator",
+    "distractors": [
+      "Prime meridian",
+      "International Date Line",
+      "North Pole only"
+    ]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 11,
+    "chapter": "Atmosphere",
+    "prompt": "Most weather phenomena occur in the:",
+    "answer": "Troposphere",
+    "distractors": ["Thermosphere", "Exosphere", "Mesosphere"]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 11,
+    "chapter": "Maps",
+    "prompt": "Contour lines join places of equal:",
+    "answer": "Elevation",
+    "distractors": ["Rainfall", "Population", "Temperature"]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 11,
+    "chapter": "Water",
+    "prompt": "The continuous movement of water through Earth's systems is the:",
+    "answer": "Hydrological cycle",
+    "distractors": [
+      "Rock cycle only",
+      "Carbon cycle only",
+      "Nitrogen cycle only"
+    ]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 12,
+    "chapter": "Population",
+    "prompt": "Population density is usually expressed as people per unit:",
+    "answer": "Area",
+    "distractors": ["Time", "Temperature", "Rainfall"]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 12,
+    "chapter": "Settlements",
+    "prompt": "Urbanisation is associated with an increasing share of people living in:",
+    "answer": "Towns and cities",
+    "distractors": ["Glaciers", "Oceans", "Forests only"]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 12,
+    "chapter": "Economic activity",
+    "prompt": "Agriculture is generally a:",
+    "answer": "Primary activity",
+    "distractors": [
+      "Quaternary activity only",
+      "Quinary activity only",
+      "Secondary manufacturing activity"
+    ]
+  },
+  {
+    "subject": "GEOGRAPHY",
+    "grade": 12,
+    "chapter": "Transport",
+    "prompt": "Transport networks help connect:",
+    "answer": "Places of production and consumption",
+    "distractors": [
+      "Only identical households",
+      "Only physical poles",
+      "Only neighbouring rooms"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 11,
+    "chapter": "Constitution",
+    "prompt": "A constitution lays down fundamental:",
+    "answer": "Rules and principles of government",
+    "distractors": ["Weather conditions", "Stock prices", "Examination answers"]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 11,
+    "chapter": "Democracy",
+    "prompt": "Universal adult franchise concerns the right to:",
+    "answer": "Vote subject to legal eligibility",
+    "distractors": [
+      "Inherit every public office",
+      "Avoid all laws",
+      "Print currency"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 11,
+    "chapter": "Rights",
+    "prompt": "Fundamental rights protect important freedoms against:",
+    "answer": "Arbitrary interference",
+    "distractors": [
+      "All forms of responsibility",
+      "All differences in opinion",
+      "Every natural event"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 11,
+    "chapter": "Federalism",
+    "prompt": "Federalism distributes power between:",
+    "answer": "Different levels of government",
+    "distractors": [
+      "Only private firms",
+      "Only courts",
+      "Only political parties"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 12,
+    "chapter": "International relations",
+    "prompt": "The United Nations was founded in:",
+    "answer": "1945",
+    "distractors": ["1919", "1950", "1991"]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 12,
+    "chapter": "Cold War",
+    "prompt": "The Cold War mainly involved rivalry between the:",
+    "answer": "United States and Soviet Union",
+    "distractors": [
+      "India and Sri Lanka",
+      "Brazil and Argentina",
+      "Japan and Australia"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 12,
+    "chapter": "Globalisation",
+    "prompt": "Globalisation involves growing cross-border:",
+    "answer": "Connections and interdependence",
+    "distractors": [
+      "Complete isolation",
+      "Elimination of all cultures",
+      "Uniform weather"
+    ]
+  },
+  {
+    "subject": "POLITICAL_SCIENCE",
+    "grade": 12,
+    "chapter": "Political participation",
+    "prompt": "Peaceful political participation includes:",
+    "answer": "Voting and public debate",
+    "distractors": [
+      "Destroying evidence",
+      "Identity theft",
+      "Preventing others from voting"
+    ]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 11,
+    "chapter": "Research",
+    "prompt": "A hypothesis is a:",
+    "answer": "Testable proposed explanation",
+    "distractors": [
+      "Final unquestionable truth",
+      "Random score",
+      "Medical prescription"
+    ]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 11,
+    "chapter": "Learning",
+    "prompt": "Learning usually involves a relatively lasting change due to:",
+    "answer": "Experience",
+    "distractors": ["Eye colour", "Height alone", "Blood group"]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 11,
+    "chapter": "Memory",
+    "prompt": "Encoding, storage and retrieval are processes of:",
+    "answer": "Memory",
+    "distractors": ["Digestion", "Circulation", "Respiration"]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 11,
+    "chapter": "Research ethics",
+    "prompt": "Informed consent requires participants to understand:",
+    "answer": "The study and their voluntary involvement",
+    "distractors": [
+      "Only the researcher's name",
+      "Only the room number",
+      "Nothing about participation"
+    ]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 12,
+    "chapter": "Intelligence",
+    "prompt": "Psychological assessment should use:",
+    "answer": "Appropriate standardised tools",
+    "distractors": [
+      "Only rumours",
+      "Only handwriting size",
+      "Only social status"
+    ]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 12,
+    "chapter": "Stress",
+    "prompt": "A constructive coping strategy is:",
+    "answer": "Seeking support and planning manageable steps",
+    "distractors": [
+      "Ignoring all warning signs",
+      "Avoiding all sleep",
+      "Using violence"
+    ]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 12,
+    "chapter": "Attitudes",
+    "prompt": "An attitude generally includes beliefs, feelings and:",
+    "answer": "Behavioural tendencies",
+    "distractors": ["Blood groups", "Bone density", "Genetic codes only"]
+  },
+  {
+    "subject": "PSYCHOLOGY",
+    "grade": 12,
+    "chapter": "Therapy",
+    "prompt": "Confidentiality in counselling protects the client's:",
+    "answer": "Private information within ethical limits",
+    "distractors": ["Exam rank", "Internet speed", "Attendance register only"]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 11,
+    "chapter": "Society",
+    "prompt": "Socialisation is the process of learning:",
+    "answer": "Social norms and roles",
+    "distractors": [
+      "Only arithmetic",
+      "Only muscle movement",
+      "Only rainfall patterns"
+    ]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 11,
+    "chapter": "Culture",
+    "prompt": "Culture includes shared beliefs, values and:",
+    "answer": "Practices",
+    "distractors": ["Blood types", "Planetary orbits", "Atomic numbers"]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 11,
+    "chapter": "Research",
+    "prompt": "A sociological survey collects data from:",
+    "answer": "A defined population or sample",
+    "distractors": [
+      "Only imaginary respondents",
+      "Only rocks",
+      "Only laboratory chemicals"
+    ]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 11,
+    "chapter": "Institutions",
+    "prompt": "Family and education are examples of social:",
+    "answer": "Institutions",
+    "distractors": ["Elements", "Planets", "Currencies"]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 12,
+    "chapter": "Social change",
+    "prompt": "Social change refers to changes in:",
+    "answer": "Social structures and practices over time",
+    "distractors": [
+      "Only weather each hour",
+      "Only atomic mass",
+      "Only an individual's height"
+    ]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 12,
+    "chapter": "Diversity",
+    "prompt": "Cultural diversity refers to:",
+    "answer": "A variety of cultural traditions and identities",
+    "distractors": [
+      "Everyone having identical customs",
+      "Only differences in rainfall",
+      "Only different buildings"
+    ]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 12,
+    "chapter": "Stratification",
+    "prompt": "Social stratification refers to patterned:",
+    "answer": "Social inequalities",
+    "distractors": ["Cloud formation", "Chemical reactions", "Plate movement"]
+  },
+  {
+    "subject": "SOCIOLOGY",
+    "grade": 12,
+    "chapter": "Social movements",
+    "prompt": "A social movement involves organised collective efforts for:",
+    "answer": "Social change or resistance to change",
+    "distractors": [
+      "Only personal shopping",
+      "Only weather prediction",
+      "Only private sleep"
+    ]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 11,
+    "chapter": "Business",
+    "prompt": "The possibility of loss due to uncertainty is business:",
+    "answer": "Risk",
+    "distractors": ["Profit", "Capital", "Inventory"]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 11,
+    "chapter": "Organisation",
+    "prompt": "A sole proprietorship is owned by:",
+    "answer": "One individual",
+    "distractors": [
+      "Only the government",
+      "At least seven shareholders",
+      "Every employee equally"
+    ]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 11,
+    "chapter": "Finance",
+    "prompt": "Working capital primarily supports:",
+    "answer": "Day-to-day operations",
+    "distractors": [
+      "Only land acquisition",
+      "Only goodwill valuation",
+      "Only long-term bonds"
+    ]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 11,
+    "chapter": "Trade",
+    "prompt": "Buying and selling goods is called:",
+    "answer": "Trade",
+    "distractors": ["Extraction", "Manufacturing only", "Insurance"]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 12,
+    "chapter": "Management",
+    "prompt": "Planning primarily involves:",
+    "answer": "Deciding objectives and courses of action",
+    "distractors": [
+      "Only checking past accounts",
+      "Ignoring future changes",
+      "Eliminating all risk"
+    ]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 12,
+    "chapter": "Management",
+    "prompt": "Delegation involves assigning authority while retaining ultimate:",
+    "answer": "Accountability",
+    "distractors": ["Inventory", "Cash", "Ownership of employees"]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 12,
+    "chapter": "Marketing",
+    "prompt": "The marketing mix commonly includes product, price, place and:",
+    "answer": "Promotion",
+    "distractors": ["Profit only", "Payroll", "Patents only"]
+  },
+  {
+    "subject": "COMMERCE",
+    "grade": 12,
+    "chapter": "Finance",
+    "prompt": "A stock exchange facilitates trading in:",
+    "answer": "Securities",
+    "distractors": [
+      "Only consumer groceries",
+      "Only agricultural land",
+      "Only currencies printed at home"
+    ]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "What does len([10,20,30]) return in Python?",
+    "answer": "3",
+    "distractors": ["2", "30", "6"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "Which Python collection is immutable?",
+    "answer": "Tuple",
+    "distractors": ["List", "Dictionary", "Set"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 11,
+    "chapter": "Number systems",
+    "prompt": "What is decimal 10 in binary?",
+    "answer": "1010",
+    "distractors": ["1001", "1100", "1110"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 11,
+    "chapter": "Boolean logic",
+    "prompt": "What is True and False?",
+    "answer": "False",
+    "distractors": ["True", "None", "A syntax error"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 11,
+    "chapter": "Python",
+    "prompt": "Which keyword begins a function definition in Python?",
+    "answer": "def",
+    "distractors": ["function", "func", "define"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 12,
+    "chapter": "SQL",
+    "prompt": "Which SQL clause filters rows before grouping?",
+    "answer": "WHERE",
+    "distractors": ["HAVING", "ORDER BY", "LIMIT only"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 12,
+    "chapter": "SQL",
+    "prompt": "A primary key must be:",
+    "answer": "Unique and non-null",
+    "distractors": [
+      "Always a string",
+      "Duplicated in every row",
+      "Null in at least one row"
+    ]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 12,
+    "chapter": "Networks",
+    "prompt": "Which device routes packets between different networks?",
+    "answer": "Router",
+    "distractors": ["Keyboard", "Monitor", "Scanner"]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 12,
+    "chapter": "Data structures",
+    "prompt": "A stack follows which removal order?",
+    "answer": "Last in, first out",
+    "distractors": [
+      "First in, first out",
+      "Random only",
+      "Smallest value first"
+    ]
+  },
+  {
+    "subject": "COMPUTER_APPLICATIONS",
+    "grade": 12,
+    "chapter": "Python",
+    "prompt": "Which operation adds a single item to the end of a Python list?",
+    "answer": "append",
+    "distractors": ["pop", "remove", "clear"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 11,
+    "chapter": "Sets",
+    "prompt": "If A={1,2,3} and B={3,4}, what is A intersection B?",
+    "answer": "{3}",
+    "distractors": ["{1,2,3,4}", "{1,2}", "{}"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 11,
+    "chapter": "Trigonometry",
+    "prompt": "What is sin^2(x) + cos^2(x)?",
+    "answer": "1",
+    "distractors": ["0", "2", "sin(2x)"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 11,
+    "chapter": "Complex numbers",
+    "prompt": "What is i squared?",
+    "answer": "-1",
+    "distractors": ["1", "i", "0"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 11,
+    "chapter": "Probability",
+    "prompt": "A fair die is rolled. What is the probability of an even outcome?",
+    "answer": "1/2",
+    "distractors": ["1/3", "1/6", "2/3"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 11,
+    "chapter": "Sequences",
+    "prompt": "In an arithmetic progression, a=3 and d=4. What is the fifth term?",
+    "answer": "19",
+    "distractors": ["15", "23", "12"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 12,
+    "chapter": "Matrices",
+    "prompt": "What is the determinant of [[1,2],[3,4]]?",
+    "answer": "-2",
+    "distractors": ["2", "10", "-10"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 12,
+    "chapter": "Derivatives",
+    "prompt": "What is the derivative of x^3?",
+    "answer": "3x^2",
+    "distractors": ["x^2", "3x", "x^4/4"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 12,
+    "chapter": "Integrals",
+    "prompt": "An antiderivative of 2x is:",
+    "answer": "x^2 + C",
+    "distractors": ["2 + C", "2x^2 + C", "x + C"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 12,
+    "chapter": "Vectors",
+    "prompt": "The dot product of perpendicular vectors is:",
+    "answer": "0",
+    "distractors": ["1", "-1", "The product of their magnitudes"]
+  },
+  {
+    "subject": "BUSINESS_MATHEMATICS",
+    "grade": 12,
+    "chapter": "Probability",
+    "prompt": "If independent events have probabilities 1/2 and 1/3, their joint probability is:",
+    "answer": "1/6",
+    "distractors": ["5/6", "2/3", "1/5"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 11,
+    "chapter": "Cell structure",
+    "prompt": "Which organelle is mainly associated with ATP production in aerobic respiration?",
+    "answer": "Mitochondrion",
+    "distractors": ["Golgi body", "Lysosome", "Nucleolus"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 11,
+    "chapter": "Biomolecules",
+    "prompt": "Enzymes generally act as:",
+    "answer": "Biological catalysts",
+    "distractors": ["The genetic code itself", "Cell walls", "Mineral salts"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 11,
+    "chapter": "Plant physiology",
+    "prompt": "Water is transported mainly through:",
+    "answer": "Xylem",
+    "distractors": ["Phloem", "Stomata alone", "Chlorophyll"]
+  },
+  {
+    "subject": "ZOOLOGY",
+    "grade": 11,
+    "chapter": "Human physiology",
+    "prompt": "The structural and functional unit of the kidney is the:",
+    "answer": "Nephron",
+    "distractors": ["Neuron", "Alveolus", "Villus"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 12,
+    "chapter": "Genetics",
+    "prompt": "A cross between Aa and Aa gives what expected genotype ratio?",
+    "answer": "1 AA : 2 Aa : 1 aa",
+    "distractors": ["3 AA : 1 aa", "1 AA : 1 Aa", "All Aa"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 12,
+    "chapter": "Molecular inheritance",
+    "prompt": "Which base pairs with adenine in DNA?",
+    "answer": "Thymine",
+    "distractors": ["Uracil", "Cytosine", "Guanine"]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 12,
+    "chapter": "Ecology",
+    "prompt": "Energy flow through a food chain is generally:",
+    "answer": "Unidirectional",
+    "distractors": [
+      "A perfectly closed cycle",
+      "Independent of producers",
+      "Without energy loss"
+    ]
+  },
+  {
+    "subject": "BOTANY",
+    "grade": 12,
+    "chapter": "Biotechnology",
+    "prompt": "PCR is primarily used to:",
+    "answer": "Amplify DNA",
+    "distractors": [
+      "Digest all proteins",
+      "Produce ATP directly",
+      "Measure blood pressure"
+    ]
+  },
+  {
+    "subject": "ZOOLOGY",
+    "grade": 12,
+    "chapter": "Genetics",
+    "prompt": "A cross between Aa and Aa gives what expected genotype ratio?",
+    "answer": "1 AA : 2 Aa : 1 aa",
+    "distractors": ["3 AA : 1 aa", "1 AA : 1 Aa", "All Aa"]
+  },
+  {
+    "subject": "ZOOLOGY",
+    "grade": 12,
+    "chapter": "Molecular inheritance",
+    "prompt": "Which base pairs with adenine in DNA?",
+    "answer": "Thymine",
+    "distractors": ["Uracil", "Cytosine", "Guanine"]
+  },
+  {
+    "subject": "ZOOLOGY",
+    "grade": 12,
+    "chapter": "Ecology",
+    "prompt": "Energy flow through a food chain is generally:",
+    "answer": "Unidirectional",
+    "distractors": [
+      "A perfectly closed cycle",
+      "Independent of producers",
+      "Without energy loss"
+    ]
+  },
+  {
+    "subject": "ZOOLOGY",
+    "grade": 12,
+    "chapter": "Biotechnology",
+    "prompt": "PCR is primarily used to:",
+    "answer": "Amplify DNA",
+    "distractors": [
+      "Digest all proteins",
+      "Produce ATP directly",
+      "Measure blood pressure"
+    ]
+  }
+]

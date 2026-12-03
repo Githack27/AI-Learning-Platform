@@ -50,7 +50,7 @@ export default function PagesDropdown({
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        className={`inline-flex h-7.5 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
+        className={`inline-flex h-8.5 items-center gap-2 rounded-lg px-2.5 text-[14.5px] font-medium whitespace-nowrap transition-colors ${
           open
             ? 'bg-indigo-50/90 text-brand-deep'
             : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
@@ -59,19 +59,19 @@ export default function PagesDropdown({
         aria-haspopup="menu"
         onClick={() => setOpen((prev) => !prev)}
       >
-        <PagesIcon name="grid" size={14} />
+        <PagesIcon name="grid" size={17} />
         <span>Pages</span>
-        <PagesIcon name="chevronDown" size={14} />
+        <PagesIcon name="chevronDown" size={15} />
       </button>
 
       {open && (
         <div
-          className="absolute top-[calc(100%+8px)] left-0 z-30 flex min-w-[200px] flex-col gap-0.5 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-950/5"
+          className="absolute top-[calc(100%+8px)] left-0 z-30 flex min-w-[216px] flex-col gap-0.5 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-950/5"
           role="menu"
           aria-label="Pages menu"
         >
           {pages.length === 0 ? (
-            <p className="m-0 px-3 py-2.5 text-xs text-slate-500">
+            <p className="m-0 px-3 py-2.5 text-[13px] text-slate-500">
               No pages available yet.
             </p>
           ) : (
@@ -83,7 +83,7 @@ export default function PagesDropdown({
                   type="button"
                   role="menuitemradio"
                   aria-checked={active}
-                  className={`w-full rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
+                  className={`w-full rounded-lg px-3.5 py-2.5 text-left text-[14px] transition-colors ${
                     active
                       ? 'bg-indigo-50/90 font-semibold text-brand-deep'
                       : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'

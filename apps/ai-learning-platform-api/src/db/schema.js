@@ -136,6 +136,12 @@ const profileId = () =>
     .primaryKey()
     .references(() => learnerProfiles.id, { onDelete: 'cascade' })
 const institutionId = () => uuid().references(() => institutions.id)
+export const schoolGroups = pgTable('school_groups', {
+  id: smallserial().primaryKey(),
+  code: varchar({ length: 50 }).notNull().unique(),
+  name: varchar({ length: 160 }).notNull(),
+  is_active: boolean().notNull().default(true),
+})
 export const schoolDetails = pgTable(
   'school_learner_details',
   {
@@ -146,6 +152,7 @@ export const schoolDetails = pgTable(
     school_class_id: smallint()
       .notNull()
       .references(() => schoolClasses.id),
+    school_group_id: smallint().references(() => schoolGroups.id),
     institution_id: institutionId(),
     academic_start_year: smallint(),
     academic_end_year: smallint(),
@@ -248,6 +255,19 @@ export const subjects = pgTable('subjects', {
   parent_id: smallint().references(() => subjects.id),
   is_active: boolean().notNull().default(true),
 })
+export const schoolGroupSubjects = pgTable(
+  'school_group_subjects',
+  {
+    school_group_id: smallint()
+      .notNull()
+      .references(() => schoolGroups.id),
+    subject_id: smallint()
+      .notNull()
+      .references(() => subjects.id),
+    is_included: boolean().notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.school_group_id, t.subject_id] })],
+)
 export const learnerGoals = pgTable(
   'learner_goals',
   {

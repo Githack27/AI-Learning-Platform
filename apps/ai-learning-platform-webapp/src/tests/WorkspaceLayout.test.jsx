@@ -6,20 +6,20 @@ import WorkspaceLayout from '../components/workspace/WorkspaceLayout.jsx'
 
 afterEach(cleanup)
 
-function dragSeparator(separator, container, targetClientX) {
+function dragSeparator(separator, container, targetClientX, containerWidth = 1000) {
   vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({
     left: 0,
     top: 0,
-    right: 1000,
+    right: containerWidth,
     bottom: 600,
-    width: 1000,
+    width: containerWidth,
     height: 600,
     x: 0,
     y: 0,
     toJSON() {},
   })
 
-  fireEvent.pointerDown(separator, { clientX: 500 })
+  fireEvent.pointerDown(separator, { clientX: containerWidth / 2 })
   const moveEvent = new Event('pointermove', { bubbles: true })
   Object.defineProperty(moveEvent, 'clientX', { value: targetClientX })
   fireEvent(window, moveEvent)
@@ -189,4 +189,26 @@ test('triggers sign out and renders error alerts', async () => {
   expect(screen.getByRole('alert').textContent).toBe('Unable to sign out.')
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   expect(onSignOut).toHaveBeenCalledTimes(1)
+})
+
+test('enforces asymmetric minLeftPx and minRightPx limits on drag and keyboard resize', () => {
+  render(
+    <WorkspaceLayout
+      onSignOut={vi.fn()}
+      minLeftPx={420}
+      minRightPx={360}
+    />,
+  )
+
+  const panes = screen.getByRole('main')
+  const separator = screen.getByRole('separator', { name: 'Resize sections' })
+
+  dragSeparator(separator, panes, 100, 1920)
+  expect(panes.style.getPropertyValue('--left-pane-size')).toBe('21.9%')
+
+  dragSeparator(separator, panes, 1850, 1920)
+  expect(panes.style.getPropertyValue('--left-pane-size')).toBe('81.3%')
+
+  fireEvent.keyDown(separator, { key: 'ArrowRight' })
+  expect(panes.style.getPropertyValue('--left-pane-size')).toBe('81.3%')
 })

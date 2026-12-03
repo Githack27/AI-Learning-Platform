@@ -20,6 +20,10 @@ import { newToken, tokenHash, sessionCookie } from '../src/auth/security.js'
 import * as t from '../src/db/schema.js'
 import * as k from '../src/db/knowledge-schema.js'
 import * as a from '../src/db/assistant-schema.js'
+import {
+  learningEpisodes,
+  conversationMemoryJobs,
+} from '../src/db/memory-schema.js'
 import Redis from 'ioredis'
 import { gatewaySpend } from '../src/assistant/telemetry.js'
 process.env.AI_CREDENTIALS_KEY = 'a1'.repeat(32)
@@ -273,6 +277,7 @@ test('assistant settings, chat, RAG, history and summaries isolate users and nev
             )
             return json({
               model: 'gpt-example-actual',
+              status: 'completed',
               output: [
                 {
                   type: 'message',
@@ -306,6 +311,7 @@ test('assistant settings, chat, RAG, history and summaries isolate users and nev
               model: body.model.split('/').at(-1) + '-actual',
               choices: [
                 {
+                  finish_reason: 'stop',
                   message: {
                     content: 'A quasar is a luminous galactic core. [1]',
                   },
@@ -554,10 +560,15 @@ test('assistant settings, chat, RAG, history and summaries isolate users and nev
             .select()
             .from(t.schoolClasses)
             .where(eq(t.schoolClasses.code, 'CLASS_11'))
+          const [group] = await tx
+            .select()
+            .from(t.schoolGroups)
+            .where(eq(t.schoolGroups.code, 'COMPUTER_MATHS'))
           await tx.insert(t.schoolDetails).values({
             learner_profile_id: alice.profile.id,
             education_board_id: board.id,
             school_class_id: grade.id,
+            school_group_id: group.id,
           })
           for (const code of ['CBSE', 'CISCE']) {
             const [doc] = await tx
@@ -579,15 +590,27 @@ test('assistant settings, chat, RAG, history and summaries isolate users and nev
               chunk_index: 0,
               page_number: 3,
             })
-            await tx.insert(k.learningResources).values({
+            const [resource] = await tx
+              .insert(k.learningResources)
+              .values({
+                title: doc.title,
+                source_document_id: doc.id,
+                resource_type: 'TEXTBOOK',
+                board_code: code,
+                grade: '11',
+                academic_year: 'ANY',
+                language_code: 'English',
+                visibility: 'GLOBAL',
+                status: 'APPROVED',
+              })
+              .returning()
+            await tx.insert(k.resourceFiles).values({
+              resource_id: resource.id,
+              source_url: `https://ncert.nic.in/fixture-${doc.id}.pdf`,
+              position: 1,
               title: doc.title,
-              source_document_id: doc.id,
-              resource_type: 'TEXTBOOK',
-              board_code: code,
-              grade: '11',
-              academic_year: 'ANY',
-              visibility: 'GLOBAL',
-              status: 'APPROVED',
+              document_id: doc.id,
+              status: 'READY',
             })
           }
           const scoped = await retrieveContext(
@@ -671,6 +694,294 @@ test('assistant settings, chat, RAG, history and summaries isolate users and nev
               })
             ).statusCode,
             409,
+          )
+        } finally {
+          await app.close()
+        }
+        throw rollback
+      }),
+      (error) => error === rollback,
+    )
+  } finally {
+    await client.end()
+  }
+})
+
+test('conversation pin, rename, export, and single/bulk delete purge DB records, attachments, and memory', async () => {
+  const url = process.env.TEST_DATABASE_URL
+  assert.ok(url && new URL(url).pathname.endsWith('_test'))
+  const { db, client } = connectDatabase(url)
+  try {
+    await migrate(db, {
+      migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)),
+    })
+    await seedDatabase(db)
+    const rollback = new Error('rollback fixture')
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        const [type] = await tx
+          .select()
+          .from(t.learnerTypes)
+          .where(eq(t.learnerTypes.code, 'INDEPENDENT'))
+        const people = []
+        for (const label of ['pin-alice', 'pin-bob']) {
+          const name = label.replace('-', '') + randomUUID().replaceAll('-', '')
+          const [user] = await tx
+            .insert(t.users)
+            .values({
+              first_name: label,
+              username: name,
+              email: name + '@example.test',
+              password_hash: 'test-only',
+            })
+            .returning()
+          const [profile] = await tx
+            .insert(t.learnerProfiles)
+            .values({ user_id: user.id, learner_type_id: type.id })
+            .returning()
+          const token = newToken()
+          await tx.insert(t.sessions).values({
+            user_id: user.id,
+            token_hash: tokenHash(token),
+            expires_at: new Date(Date.now() + 86400000),
+          })
+          people.push({
+            user,
+            profile,
+            headers: {
+              cookie: `${sessionCookie}=${token}`,
+              'x-csrf-protection': '1',
+            },
+          })
+        }
+        const [alice, bob] = people
+        const chat1Id = randomUUID(),
+          chat2Id = randomUUID(),
+          chat3Id = randomUUID(),
+          bobChatId = randomUUID()
+        await tx.insert(a.chatConversations).values([
+          {
+            id: chat1Id,
+            user_id: alice.user.id,
+            title: 'Older physics chat',
+            memory: {
+              cipher: 'v1.encrypted-memory',
+              throughAt: new Date().toISOString(),
+            },
+            updated_at: new Date('2026-11-10T10:00:00Z'),
+          },
+          {
+            id: chat2Id,
+            user_id: alice.user.id,
+            title: 'Latest chemistry chat',
+            updated_at: new Date('2026-11-20T10:00:00Z'),
+          },
+          {
+            id: chat3Id,
+            user_id: alice.user.id,
+            title: 'Third biology chat',
+            updated_at: new Date('2026-11-15T10:00:00Z'),
+          },
+          {
+            id: bobChatId,
+            user_id: bob.user.id,
+            title: 'Bob private chat',
+            updated_at: new Date('2026-11-25T10:00:00Z'),
+          },
+        ])
+        const turn1Id = randomUUID(),
+          turn2Id = randomUUID()
+        await tx.insert(a.chatTurns).values([
+          {
+            id: turn1Id,
+            conversation_id: chat1Id,
+            status: 'COMPLETE',
+            user_content: 'What is Newton second law?',
+            assistant_content: 'Force equals mass times acceleration.',
+            provider: 'openai',
+            model: 'gpt-example',
+            created_at: new Date('2026-11-10T10:00:00Z'),
+            completed_at: new Date('2026-11-10T10:00:05Z'),
+          },
+          {
+            id: turn2Id,
+            conversation_id: chat1Id,
+            status: 'COMPLETE',
+            user_content: 'Give a unit example.',
+            assistant_content: '1 N = 1 kg m/s^2.',
+            provider: 'openai',
+            model: 'gpt-example',
+            created_at: new Date('2026-11-10T10:01:00Z'),
+            completed_at: new Date('2026-11-10T10:01:05Z'),
+          },
+        ])
+        await tx.insert(learningEpisodes).values({
+          user_id: alice.user.id,
+          turn_id: turn1Id,
+          topic_key: 'physics:newton-second-law',
+          content: {
+            subject: 'Physics',
+            chapter: 'Laws of Motion',
+            lesson: 'F=ma',
+            summary: 'Second law of motion',
+            understanding: 'demonstrated',
+          },
+        })
+        await tx.insert(conversationMemoryJobs).values({
+          conversation_id: chat1Id,
+          status: 'DONE',
+        })
+        const exclusiveDocId = randomUUID(),
+          sharedDocId = randomUUID()
+        await tx.insert(k.sourceDocuments).values([
+          {
+            id: exclusiveDocId,
+            title: 'exclusive.txt',
+            original_filename: 'exclusive.txt',
+            document_type: 'CHAT_ATTACHMENT',
+            visibility: 'PRIVATE',
+            owner_learner_profile_id: alice.profile.id,
+            uploaded_by: alice.user.id,
+            status: 'APPROVED',
+            checksum: randomUUID(),
+            classification: { conversationIds: [chat1Id] },
+          },
+          {
+            id: sharedDocId,
+            title: 'shared.txt',
+            original_filename: 'shared.txt',
+            document_type: 'CHAT_ATTACHMENT',
+            visibility: 'PRIVATE',
+            owner_learner_profile_id: alice.profile.id,
+            uploaded_by: alice.user.id,
+            status: 'APPROVED',
+            checksum: randomUUID(),
+            classification: { conversationIds: [chat1Id, chat2Id] },
+          },
+        ])
+
+        const app = buildApp({ db: tx })
+        const req = (person, method, path, body) =>
+          app.inject({
+            method,
+            url: '/api/assistant' + path,
+            headers: person.headers,
+            ...(body !== undefined ? { payload: body } : {}),
+          })
+        try {
+          const pinRes = await req(
+            alice,
+            'PATCH',
+            '/conversations/' + chat1Id,
+            {
+              pinned: true,
+              title: 'Newton Laws Notes',
+            },
+          )
+          assert.equal(pinRes.statusCode, 200, pinRes.body)
+          assert.equal(pinRes.json().pinned, true)
+          assert.equal(pinRes.json().title, 'Newton Laws Notes')
+
+          assert.equal(
+            (
+              await req(bob, 'PATCH', '/conversations/' + chat1Id, {
+                title: 'Hijacked',
+              })
+            ).statusCode,
+            404,
+          )
+
+          const listRes = await req(alice, 'GET', '/conversations')
+          assert.equal(listRes.statusCode, 200, listRes.body)
+          assert.equal(listRes.json()[0].id, chat1Id)
+          assert.equal(listRes.json()[0].pinned, true)
+
+          const searchRes = await req(
+            alice,
+            'GET',
+            '/conversations/search?q=Newton',
+          )
+          assert.equal(searchRes.statusCode, 200, searchRes.body)
+          assert.equal(searchRes.json()[0].id, chat1Id)
+          assert.equal(searchRes.json()[0].pinned, true)
+
+          const exportRes = await req(
+            alice,
+            'GET',
+            '/conversations/' + chat1Id + '/export',
+          )
+          assert.equal(exportRes.statusCode, 200, exportRes.body)
+          assert.equal(exportRes.json().title, 'Newton Laws Notes')
+          assert.equal(exportRes.json().messages.length, 4)
+          assert.equal(
+            (await req(bob, 'GET', '/conversations/' + chat1Id + '/export'))
+              .statusCode,
+            404,
+          )
+
+          assert.equal(
+            (await req(bob, 'DELETE', '/conversations/' + chat1Id)).statusCode,
+            404,
+          )
+          const singleDel = await req(
+            alice,
+            'DELETE',
+            '/conversations/' + chat1Id,
+          )
+          assert.equal(singleDel.statusCode, 200, singleDel.body)
+          assert.equal(singleDel.json().deletedId, chat1Id)
+          assert.equal(
+            (await req(alice, 'GET', '/conversations/' + chat1Id)).statusCode,
+            404,
+          )
+          assert.equal(
+            (
+              await tx
+                .select()
+                .from(learningEpisodes)
+                .where(eq(learningEpisodes.turn_id, turn1Id))
+            ).length,
+            0,
+          )
+          assert.equal(
+            (
+              await tx
+                .select()
+                .from(conversationMemoryJobs)
+                .where(eq(conversationMemoryJobs.conversation_id, chat1Id))
+            ).length,
+            0,
+          )
+          assert.equal(
+            (
+              await tx
+                .select()
+                .from(k.sourceDocuments)
+                .where(eq(k.sourceDocuments.id, exclusiveDocId))
+            ).length,
+            0,
+          )
+          const [keptShared] = await tx
+            .select()
+            .from(k.sourceDocuments)
+            .where(eq(k.sourceDocuments.id, sharedDocId))
+          assert.deepEqual(keptShared.classification.conversationIds, [chat2Id])
+
+          const bulkRes = await req(alice, 'DELETE', '/conversations', {
+            ids: [chat2Id, chat3Id, bobChatId],
+          })
+          assert.equal(bulkRes.statusCode, 200, bulkRes.body)
+          assert.deepEqual(
+            new Set(bulkRes.json().deletedIds),
+            new Set([chat2Id, chat3Id]),
+          )
+          assert.equal(
+            (await req(alice, 'GET', '/conversations')).json().length,
+            0,
+          )
+          assert.equal(
+            (await req(bob, 'GET', '/conversations')).json().length,
+            1,
           )
         } finally {
           await app.close()

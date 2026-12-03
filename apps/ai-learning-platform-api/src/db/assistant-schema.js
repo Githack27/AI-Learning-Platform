@@ -54,12 +54,18 @@ export const chatConversations = pgTable(
     ),
     memory: jsonb(),
     compacting: boolean().notNull().default(false),
+    pinned_at: timestamp({ withTimezone: true }),
     created_at: created(),
     updated_at: created(),
   },
   (t) => [
     index('chat_conversations_title_search').using('gin', t.search_vector),
     index('chat_conversations_owner_updated_idx').on(t.user_id, t.updated_at),
+    index('chat_conversations_owner_pinned_updated_idx').on(
+      t.user_id,
+      t.pinned_at,
+      t.updated_at,
+    ),
   ],
 )
 export const chatTurns = pgTable(

@@ -3,33 +3,92 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import HomePage from '../components/pages/home/HomePage.jsx'
 import TileCard from '../components/ui/TileCard.jsx'
+import { api } from '../lib/api.js'
+
+vi.mock('../lib/api.js', () => ({ api: vi.fn() }))
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.clearAllMocks()
 })
 
-test('displays formatted uppercase date, Good morning greeting, and all navbar tile cards inside container', () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 10, 29, 10, 30))
+test('keeps tools at top above separated bottom sections and shows backend-linked activity tracker', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date(2026, 11, 3, 10, 30))
 
-  render(<HomePage user={{ first_name: 'John', last_name: 'Doe' }} />)
+  const activityFixture = {
+    today: '2026-12-03',
+    streakDays: 2,
+    activeDaysThisWeek: 2,
+    week: [
+      {
+        date: '2026-12-01',
+        weekday: 'Tue',
+        shortLabel: 'T',
+        isToday: false,
+        isFuture: false,
+        active: false,
+        count: 0,
+        categories: { chat: 0, puzzle: 0 },
+      },
+      {
+        date: '2026-12-02',
+        weekday: 'Wed',
+        shortLabel: 'W',
+        isToday: false,
+        isFuture: false,
+        active: true,
+        count: 1,
+        categories: { chat: 0, puzzle: 1 },
+      },
+      {
+        date: '2026-12-03',
+        weekday: 'Thu',
+        shortLabel: 'T',
+        isToday: true,
+        isFuture: false,
+        active: true,
+        count: 1,
+        categories: { chat: 1, puzzle: 0 },
+      },
+    ],
+  }
 
-  const dateEl = screen.getByText('SUNDAY 29 NOVEMBER')
+  api.mockImplementation(async (path) => {
+    if (path === '/activity') return activityFixture
+    if (path === '/puzzles/daily') return { progress: { status: 'SOLVED' } }
+    if (path === '/tasks' || path === '/assessments' || path === '/notes')
+      return { items: [] }
+    return {}
+  })
+
+  const onNavigate = vi.fn()
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(
+    <HomePage
+      user={{ id: 'u1', first_name: 'John', last_name: 'Doe' }}
+      onNavigate={onNavigate}
+    />,
+  )
+
+  const dateEl = screen.getByText('THURSDAY 3 DECEMBER')
   expect(dateEl.tagName).toBe('TIME')
-  expect(dateEl.getAttribute('datetime')).toBe('2026-11-29')
+  expect(dateEl.getAttribute('datetime')).toBe('2026-12-03')
   expect(
     screen.getByRole('heading', { name: 'Good morning John Doe' }),
   ).toBeTruthy()
+  expect(screen.queryByText(/cadence/i)).toBeNull()
 
   const container = screen.getByRole('region', { name: 'Workspace tiles' })
   const grid = container.firstElementChild
   expect(grid.className).toContain('grid-cols-2')
   expect(grid.className).toContain('@md:grid-cols-4')
+  expect(container.parentElement.className).not.toContain('@5xl:grid')
+
   const tileTitles = within(container)
     .getAllByRole('button')
     .map((btn) => btn.textContent)
-
   expect(tileTitles).toEqual([
     'Syllabus',
     'Tasks',
@@ -38,8 +97,89 @@ test('displays formatted uppercase date, Good morning greeting, and all navbar t
     'Quiz',
     'Assessments',
     'Code Editor',
+    'Notes',
+    'Meetings',
     'Profile',
   ])
+
+  const tracker = screen.getByRole('region', {
+    name: 'Daily activity tracker',
+  })
+  expect(await within(tracker).findByText('2d streak')).toBeTruthy()
+  expect(within(tracker).getByText('Today')).toBeTruthy()
+
+  await user.click(
+    within(tracker).getByRole('button', { name: 'Wed 2026-12-02, active' }),
+  )
+  expect(within(tracker).getByText('Wed 2 Dec')).toBeTruthy()
+
+  await user.click(
+    within(tracker).getByRole('button', { name: 'Thu 2026-12-03, active' }),
+  )
+  expect(within(tracker).getByText('Chat')).toBeTruthy()
+  expect(within(tracker).queryByText('Tasks')).toBeNull()
+  expect(within(tracker).queryByText('Assessments')).toBeNull()
+  expect(within(tracker).queryByText('Notes')).toBeNull()
+  await user.click(within(tracker).getByRole('button', { name: 'Puzzle' }))
+  expect(onNavigate).toHaveBeenCalledWith('daily-puzzle')
+
+  const dock = screen.getByRole('region', {
+    name: 'Pending work, unsaved notes, meetings, and assistant questions',
+  })
+  expect(dock.className).not.toContain('divide-y')
+  expect(within(dock).getByText('Pending Tasks')).toBeTruthy()
+  expect(within(dock).getByText('Pending Assessments')).toBeTruthy()
+  expect(within(dock).getByText('Unsaved Notes')).toBeTruthy()
+  expect(within(dock).getByText('Upcoming Meetings')).toBeTruthy()
+  expect(
+    within(dock).getByText('Agent Questions · Pending Reply'),
+  ).toBeTruthy()
+})
+
+test('preserves loaded streak on failed refetch and leaves inactive days plain blank without a today dot', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date(2026, 11, 3, 10, 30))
+
+  let failActivity = false
+  api.mockImplementation(async (path) => {
+    if (path === '/activity') {
+      if (failActivity) throw new Error('Network error')
+      return {
+        today: '2026-12-03',
+        streakDays: 4,
+        activeDaysThisWeek: 4,
+        week: [
+          {
+            date: '2026-12-03',
+            weekday: 'Thu',
+            shortLabel: 'T',
+            isToday: true,
+            isFuture: false,
+            active: false,
+            count: 0,
+            categories: { chat: 0, puzzle: 0 },
+          },
+        ],
+      }
+    }
+    return { items: [] }
+  })
+
+  render(<HomePage user={{ id: 'u2', first_name: 'Sam', last_name: 'K' }} />)
+  const tracker = screen.getByRole('region', {
+    name: 'Daily activity tracker',
+  })
+
+  expect(await within(tracker).findByText('4d streak')).toBeTruthy()
+  const thuBtn = within(tracker).getByRole('button', { name: 'Thu 2026-12-03' })
+  expect(thuBtn.querySelector('.bg-brand')).toBeNull()
+  expect(thuBtn.firstElementChild.className).toContain('bg-slate-50')
+
+  failActivity = true
+  window.dispatchEvent(new Event('focus'))
+  await Promise.resolve()
+  expect(within(tracker).getByText('4d streak')).toBeTruthy()
+  expect(within(tracker).queryByText('0/7 days')).toBeNull()
 })
 
 test('TileCard renders title, icon, and invokes click handler', async () => {

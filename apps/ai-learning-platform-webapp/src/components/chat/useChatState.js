@@ -1,6 +1,7 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { streamChat } from '../../lib/chatStream.js'
+import { downloadConversationMarkdown } from './conversationExport.js'
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   validateAttachmentFile,
@@ -9,6 +10,18 @@ const dateLabel = (date) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
     new Date(date || Date.now()),
   )
+const normalizeConversation = (row) => ({
+  ...row,
+  pinned: Boolean(row.pinned || row.pinnedAt),
+  pinnedAt: row.pinnedAt || null,
+  dateLabel: dateLabel(row.updatedAt),
+})
+const clearConversationUrl = () => {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('conversation')
+  url.searchParams.delete('turn')
+  window.history.replaceState(null, '', url)
+}
 export function useChatState(configuration, workspace) {
   const [conversations, setConversations] = useState([]),
     [activeId, setActiveId] = useState(null),
@@ -88,8 +101,7 @@ export function useChatState(configuration, workspace) {
             ...new Map(
               [
                 ...rows.map((row) => ({
-                  ...row,
-                  dateLabel: dateLabel(row.updatedAt),
+                  ...normalizeConversation(row),
                   messages: [],
                 })),
                 ...current,
@@ -182,10 +194,7 @@ export function useChatState(configuration, workspace) {
     loadingId.current++
     activeRef.current = null
     setActiveId(null)
-    const url = new URL(window.location.href)
-    url.searchParams.delete('conversation')
-    url.searchParams.delete('turn')
-    window.history.replaceState(null, '', url)
+    clearConversationUrl()
     setDraft('')
     setAttachments([])
     setError('')
@@ -217,7 +226,7 @@ export function useChatState(configuration, workspace) {
         setConversations((rows) =>
           rows.map((row) =>
             row.id === id
-              ? { ...row, ...data, dateLabel: dateLabel(data.updatedAt) }
+              ? { ...row, ...normalizeConversation({ ...row, ...data }) }
               : row,
           ),
         )
@@ -305,6 +314,9 @@ export function useChatState(configuration, workspace) {
             {
               id: localId,
               title: message.slice(0, 80),
+              pinned: false,
+              pinnedAt: null,
+              updatedAt: new Date().toISOString(),
               dateLabel: dateLabel(),
               messages: [userMessage],
             },
@@ -374,6 +386,8 @@ export function useChatState(configuration, workspace) {
             ? {
                 ...row,
                 id: result.conversationId,
+                updatedAt: new Date().toISOString(),
+                dateLabel: dateLabel(),
                 focusedTurnId: null,
                 messages: [
                   ...row.messages.filter((msg) => msg.id !== assistantId),
@@ -391,6 +405,7 @@ export function useChatState(configuration, workspace) {
       activeRef.current = result.conversationId
       setActiveId(result.conversationId)
       retry.current = null
+      window.dispatchEvent(new Event('activity-updated'))
     } catch (e) {
       clearTimeout(updateTimer)
       setError(
@@ -458,6 +473,98 @@ export function useChatState(configuration, workspace) {
       setBusy(false)
     }
   }
+  const togglePinConversation = async (id) => {
+    const target = conversations.find((item) => item.id === id)
+    if (!target || id.startsWith('pending-')) return null
+    setError('')
+    try {
+      const updated = await api('/assistant/conversations/' + id, {
+        method: 'PATCH',
+        body: { pinned: !target.pinned },
+      })
+      const next = normalizeConversation({ ...target, ...updated })
+      setConversations((rows) =>
+        rows.map((row) => (row.id === id ? { ...row, ...next } : row)),
+      )
+      return next
+    } catch (e) {
+      setError(e.message)
+      throw e
+    }
+  }
+  const renameConversation = async (id, title) => {
+    const trimmed = String(title || '').replace(/\s+/g, ' ').trim()
+    if (!trimmed || id.startsWith('pending-')) return null
+    setError('')
+    try {
+      const updated = await api('/assistant/conversations/' + id, {
+        method: 'PATCH',
+        body: { title: trimmed },
+      })
+      setConversations((rows) =>
+        rows.map((row) =>
+          row.id === id ? { ...row, title: updated.title || trimmed } : row,
+        ),
+      )
+      return updated
+    } catch (e) {
+      setError(e.message)
+      throw e
+    }
+  }
+  const exportConversation = async (id) => {
+    if (!id || id.startsWith('pending-')) return null
+    setError('')
+    try {
+      const exported = await api('/assistant/conversations/' + id + '/export')
+      downloadConversationMarkdown(exported)
+      return exported
+    } catch (e) {
+      setError(e.message)
+      throw e
+    }
+  }
+  const applyRemovedConversations = (ids) => {
+    const removed = new Set(ids)
+    setConversations((rows) => rows.filter((row) => !removed.has(row.id)))
+    if (removed.has(activeRef.current)) {
+      loadingId.current++
+      activeRef.current = null
+      setActiveId(null)
+      clearConversationUrl()
+      setDraft('')
+      setAttachments([])
+      setContextLimit(false)
+      retry.current = null
+    }
+  }
+  const deleteConversation = async (id) => {
+    if (!id || id.startsWith('pending-') || inFlight.current) return
+    setError('')
+    try {
+      await api('/assistant/conversations/' + id, { method: 'DELETE' })
+      applyRemovedConversations([id])
+    } catch (e) {
+      setError(e.message)
+      throw e
+    }
+  }
+  const bulkDeleteConversations = async (ids) => {
+    const cleanIds = [...new Set((ids || []).filter((id) => id && !id.startsWith('pending-')))]
+    if (!cleanIds.length || inFlight.current) return
+    setError('')
+    try {
+      const result = await api('/assistant/conversations', {
+        method: 'DELETE',
+        body: { ids: cleanIds },
+      })
+      const deleted = result?.deletedIds?.length ? result.deletedIds : cleanIds
+      applyRemovedConversations(deleted)
+    } catch (e) {
+      setError(e.message)
+      throw e
+    }
+  }
   return {
     compact,
     contextLimit,
@@ -474,6 +581,11 @@ export function useChatState(configuration, workspace) {
     startNewConversation,
     selectConversation,
     submitMessage,
+    togglePinConversation,
+    renameConversation,
+    exportConversation,
+    deleteConversation,
+    bulkDeleteConversations,
     busy,
     error,
   }

@@ -1,3 +1,5 @@
+import { registerQuizRoutes } from './quiz/routes.js'
+import { registerExamRoutes } from './exams/routes.js'
 import { startMemoryWorker } from './assistant/memory-worker.js'
 import Fastify from 'fastify'
 import { registerCodeRoutes } from './code/routes.js'
@@ -16,6 +18,7 @@ import { registerAssessmentRoutes } from './assessments/routes.js'
 import { startAssessmentWorker } from './assessments/worker.js'
 import { assistantCache } from './assistant/cache.js'
 import { registerHomeworkRoutes } from './homework/routes.js'
+import { registerActivityRoutes } from './activity/routes.js'
 
 export function buildApp({
   db,
@@ -30,6 +33,7 @@ export function buildApp({
   assistantFetcher,
   attachmentExtractor,
   assessmentDocumentFetcher,
+  examCameraFetcher,
   assessmentStore,
   codeFetcher,
   notesStore,
@@ -102,6 +106,12 @@ export function buildApp({
     // Register after the cookie and rate-limit plugins have installed their hooks.
     app.register(async (routes) => {
       registerLookupRoutes(routes, db)
+      registerExamRoutes(routes, db, { worker: homeworkWorker, fetcher: assistantFetcher, cameraFetcher: examCameraFetcher })
+      registerQuizRoutes(routes, db, {
+        redis: rateLimitRedis,
+        worker: homeworkWorker,
+      })
+      registerActivityRoutes(routes, db)
       registerNoteRoutes(routes, db, { store: notesStore })
       registerCodeRoutes(routes, db, {
         redis: rateLimitRedis,

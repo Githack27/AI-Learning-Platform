@@ -260,6 +260,54 @@ export async function linkAttachmentsToConversation(
   return linked
 }
 
+export async function detachAttachmentsFromConversations(
+  tx,
+  profileId,
+  conversationIds = [],
+) {
+  if (!profileId || !conversationIds.length) return
+  const removed = new Set(conversationIds)
+  const candidates = await tx
+    .select({
+      id: k.sourceDocuments.id,
+      classification: k.sourceDocuments.classification,
+    })
+    .from(k.sourceDocuments)
+    .where(
+      and(
+        eq(k.sourceDocuments.owner_learner_profile_id, profileId),
+        eq(k.sourceDocuments.document_type, 'CHAT_ATTACHMENT'),
+        or(
+          ...conversationIds.map(
+            (cid) =>
+              sql`${k.sourceDocuments.classification}->'conversationIds' @> ${JSON.stringify([cid])}::jsonb`,
+          ),
+        ),
+      ),
+    )
+  for (const doc of candidates) {
+    const existingIds = Array.isArray(doc.classification?.conversationIds)
+      ? doc.classification.conversationIds
+      : []
+    const remaining = existingIds.filter((cid) => !removed.has(cid))
+    if (remaining.length) {
+      await tx
+        .update(k.sourceDocuments)
+        .set({
+          classification: {
+            ...(doc.classification || {}),
+            conversationIds: remaining,
+          },
+        })
+        .where(eq(k.sourceDocuments.id, doc.id))
+    } else {
+      await tx
+        .delete(k.sourceDocuments)
+        .where(eq(k.sourceDocuments.id, doc.id))
+    }
+  }
+}
+
 export async function retrieveAttachmentContext(
   db,
   profileId,

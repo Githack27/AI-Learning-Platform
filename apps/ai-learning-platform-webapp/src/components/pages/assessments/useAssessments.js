@@ -90,6 +90,7 @@ export function useAssessments() {
         throw Error(data.message || 'Upload failed. Please retry.')
       update(id, { stagedPdf: null })
       await refresh()
+      window.dispatchEvent(new Event('assessments-updated'))
     } catch (e) {
       if (live.current) setError(e.message)
     } finally {

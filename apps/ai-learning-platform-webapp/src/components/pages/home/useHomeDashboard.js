@@ -2,57 +2,53 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../lib/api.js'
 import { readUnsavedNote } from '../notes/notesStorage.js'
 
-const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-function getStartOfWeekMs(now) {
-  const start = new Date(now)
-  const day = start.getDay()
-  const diffToMonday = day === 0 ? -6 : 1 - day
-  start.setDate(start.getDate() + diffToMonday)
-  start.setHours(0, 0, 0, 0)
-  return start.getTime()
+function toIstDayKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date)
+  return ['year', 'month', 'day']
+    .map((type) => parts.find((p) => p.type === type).value)
+    .join('-')
 }
 
-function collectActiveWeekDays(puzzleData, taskItems, assessmentItems, notes) {
-  const days = new Set()
-  const now = new Date()
-  const weekStartMs = getStartOfWeekMs(now)
+function addDays(dayKey, delta) {
+  const [y, m, d] = dayKey.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)
+}
 
-  const addIfThisWeek = (value) => {
-    if (!value) return
-    const parsed = new Date(value)
-    const time = parsed.getTime()
-    if (!Number.isNaN(time) && time >= weekStartMs) {
-      days.add(WEEKDAY_KEYS[parsed.getDay()])
+export function buildEmptyActivityWeek(now = new Date()) {
+  const todayKey = toIstDayKey(now)
+  const [y, m, d] = todayKey.split('-').map(Number)
+  const utcDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  const mondayKey = addDays(todayKey, utcDay === 0 ? -6 : 1 - utcDay)
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(mondayKey, index)
+    const dayIndex = new Date(date + 'T00:00:00Z').getUTCDay()
+    return {
+      date,
+      weekday: SHORT_DAYS[dayIndex],
+      shortLabel: SHORT_DAYS[dayIndex].slice(0, 1),
+      isToday: date === todayKey,
+      isFuture: date > todayKey,
+      active: false,
+      count: 0,
+      categories: {
+        chat: 0,
+        puzzle: 0,
+      },
     }
+  })
+  return {
+    today: todayKey,
+    streakDays: 0,
+    activeDaysThisWeek: 0,
+    week,
   }
-
-  if (
-    puzzleData?.progress?.status &&
-    puzzleData.progress.status !== 'IN_PROGRESS'
-  ) {
-    if (puzzleData.day) {
-      addIfThisWeek(`${puzzleData.day}T12:00:00+05:30`)
-    } else {
-      days.add(WEEKDAY_KEYS[now.getDay()])
-    }
-  }
-
-  for (const task of taskItems) {
-    if (task.status === 'submitted') {
-      addIfThisWeek(task.submittedAt)
-    }
-  }
-
-  for (const assessment of assessmentItems) {
-    if (assessment.status === 'submitted') {
-      addIfThisWeek(assessment.submittedAt)
-    }
-  }
-
-  for (const note of notes) addIfThisWeek(note.updatedAt)
-
-  return [...days]
 }
 
 export function useHomeDashboard(userId) {
@@ -61,7 +57,8 @@ export function useHomeDashboard(userId) {
     pendingTasks: [],
     pendingAssessments: [],
     unsavedNote: readUnsavedNote(userId),
-    studyCadence: [],
+    activity: null,
+    quizId: null,
   }))
 
   const syncLocalNotes = useCallback(() => {
@@ -73,9 +70,11 @@ export function useHomeDashboard(userId) {
 
   useEffect(() => {
     let mounted = true
+    let latestSeq = 0
     const controller = new AbortController()
 
     const fetchAll = () => {
+      const seq = ++latestSeq
       const signal = AbortSignal.any([
         controller.signal,
         AbortSignal.timeout(15000),
@@ -86,50 +85,66 @@ export function useHomeDashboard(userId) {
         api('/tasks', { signal }),
         api('/assessments', { signal }),
         api('/notes', { signal }),
-      ]).then(([puzzleRes, tasksRes, assessmentsRes, notesRes]) => {
-        if (!mounted || controller.signal.aborted) return
+        api('/activity', { signal }),
+        api('/quizzes', { signal }),
+      ]).then(
+        ([
+          puzzleRes,
+          tasksRes,
+          assessmentsRes,
+          _notesRes,
+          activityRes,
+          quizRes,
+        ]) => {
+          if (!mounted || controller.signal.aborted || seq !== latestSeq) return
 
-        const puzzleData =
-          puzzleRes.status === 'fulfilled' ? puzzleRes.value : null
-        const taskItems =
-          tasksRes.status === 'fulfilled' &&
-          Array.isArray(tasksRes.value?.items)
-            ? tasksRes.value.items
-            : []
-        const assessmentItems =
-          assessmentsRes.status === 'fulfilled' &&
-          Array.isArray(assessmentsRes.value?.items)
-            ? assessmentsRes.value.items
-            : []
+          const puzzleData =
+            puzzleRes.status === 'fulfilled' ? puzzleRes.value : null
+          const taskItems =
+            tasksRes.status === 'fulfilled' &&
+            Array.isArray(tasksRes.value?.items)
+              ? tasksRes.value.items
+              : null
+          const assessmentItems =
+            assessmentsRes.status === 'fulfilled' &&
+            Array.isArray(assessmentsRes.value?.items)
+              ? assessmentsRes.value.items
+              : null
+          const hasActivity =
+            activityRes.status === 'fulfilled' &&
+            Array.isArray(activityRes.value?.week)
 
-        const storedNotes =
-          notesRes.status === 'fulfilled' ? notesRes.value.items : []
-        const unsavedDraft = readUnsavedNote(userId)
-
-        setState({
-          puzzleActive: puzzleData?.progress?.status === 'IN_PROGRESS',
-          pendingTasks: taskItems.filter((item) => item.status !== 'submitted'),
-          pendingAssessments: assessmentItems
-            .filter((item) => item.status !== 'submitted')
-            .map((item) => ({
-              ...item,
-              dueLabel:
-                item.dueLabel ||
-                (item.dueAt
-                  ? new Date(item.dueAt).toLocaleDateString('en-IN', {
-                      timeZone: 'Asia/Kolkata',
-                    })
-                  : ''),
-            })),
-          unsavedNote: unsavedDraft,
-          studyCadence: collectActiveWeekDays(
-            puzzleData,
-            taskItems,
-            assessmentItems,
-            storedNotes,
-          ),
-        })
-      })
+          setState((prev) => ({
+            puzzleActive:
+              puzzleRes.status === 'fulfilled'
+                ? puzzleData?.progress?.status === 'IN_PROGRESS'
+                : prev.puzzleActive,
+            pendingTasks: taskItems
+              ? taskItems.filter((item) => item.status !== 'submitted')
+              : prev.pendingTasks,
+            pendingAssessments: assessmentItems
+              ? assessmentItems
+                  .filter((item) => item.status !== 'submitted')
+                  .map((item) => ({
+                    ...item,
+                    dueLabel:
+                      item.dueLabel ||
+                      (item.dueAt
+                        ? new Date(item.dueAt).toLocaleDateString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                          })
+                        : ''),
+                  }))
+              : prev.pendingAssessments,
+            quizId:
+              quizRes.status === 'fulfilled'
+                ? quizRes.value.attempt?.quizId || quizRes.value.quiz?.id
+                : null,
+            unsavedNote: readUnsavedNote(userId),
+            activity: hasActivity ? activityRes.value : prev.activity,
+          }))
+        },
+      )
     }
 
     fetchAll()
@@ -138,9 +153,13 @@ export function useHomeDashboard(userId) {
       if (document.visibilityState === 'visible') fetchAll()
     }
 
+    window.addEventListener('quiz-updated', fetchAll)
+    window.addEventListener('school-group-updated', fetchAll)
+    window.addEventListener('activity-updated', fetchAll)
     window.addEventListener('daily-puzzle-updated', fetchAll)
     window.addEventListener('homework-updated', fetchAll)
     window.addEventListener('assessments-updated', fetchAll)
+    // Scratchpad events fire on every keystroke; they only need a local sync.
     window.addEventListener('notes-updated', syncLocalNotes)
     window.addEventListener('focus', fetchAll)
     document.addEventListener('visibilitychange', onVisibility)
@@ -148,6 +167,9 @@ export function useHomeDashboard(userId) {
     return () => {
       mounted = false
       controller.abort()
+      window.removeEventListener('quiz-updated', fetchAll)
+      window.removeEventListener('school-group-updated', fetchAll)
+      window.removeEventListener('activity-updated', fetchAll)
       window.removeEventListener('daily-puzzle-updated', fetchAll)
       window.removeEventListener('homework-updated', fetchAll)
       window.removeEventListener('assessments-updated', fetchAll)

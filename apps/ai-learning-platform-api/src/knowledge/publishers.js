@@ -256,7 +256,7 @@ export async function resolveNcert(
         continue
       }
       let chapters = [{ number: 1, title: 'Chapter PDF 1', url: first.url }],
-        downloadUrl = null
+        downloadUrl = null, chapterInventoryComplete = false
       try {
         const probe = await read(archive, {
           range: 'bytes=0-511',
@@ -292,6 +292,7 @@ export async function resolveNcert(
           })
           .filter((chapter) => chapter.number > 0)
           .sort((a, b) => a.number - b.number)
+        chapterInventoryComplete = chapters.length > 0
         if (!chapters.length)
           chapters = [{ number: 1, title: 'Chapter PDF 1', url: first.url }]
         if (chapters.length > 1) {
@@ -304,11 +305,14 @@ export async function resolveNcert(
         }
       } catch {
         partial = true
+        chapterInventoryComplete = false
         chapters = [{ number: 1, title: 'Chapter PDF 1', url: first.url }]
       }
       const metadata = {
         resolver: 'NCERT',
         bookCode: book.code,
+        subjectBookCodes: books.filter(entry => entry.subject === book.subject).map(entry => entry.code),
+        chapterInventoryComplete,
         bookPage: book.pageUrl,
         downloadUrl,
         chapters,

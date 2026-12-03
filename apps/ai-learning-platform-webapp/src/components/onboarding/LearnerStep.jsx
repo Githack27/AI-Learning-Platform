@@ -137,7 +137,9 @@ export default function LearnerStep({
   return (
     <>
       <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className={`${labelClass} mb-3`}>Which best describes you?</legend>
+        <legend className={`${labelClass} mb-3`}>
+          Which best describes you?
+        </legend>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {options.learner_types.map((item, idx) => {
             const selected = type === item.code
@@ -226,6 +228,20 @@ export default function LearnerStep({
               placeholder="Select your current class"
               {...field('school_class_id', true)}
             />
+            {['CLASS_11', 'CLASS_12'].includes(
+              options.school_classes.find(
+                (c) => c.id === Number(details.school_class_id),
+              )?.code,
+            ) && (
+              <SelectField
+                label="Subject group"
+                required
+                allowSearch
+                options={options.school_groups || []}
+                placeholder="Select your subject group"
+                {...field('school_group_id', true)}
+              />
+            )}
             <InstitutionField
               type="SCHOOL"
               details={details}

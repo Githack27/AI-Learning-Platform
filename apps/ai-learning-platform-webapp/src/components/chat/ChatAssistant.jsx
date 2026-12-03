@@ -257,7 +257,7 @@ export default function ChatAssistant({
                               }
                             : undefined
                         }
-                        className={`w-full rounded-2xl border px-4 py-2.5 text-sm leading-relaxed break-words text-slate-900 shadow-2xs ${
+                        className={`w-full rounded-2xl border px-4 py-3 text-[15px] leading-relaxed break-words text-slate-900 shadow-2xs ${
                           isUser
                             ? 'rounded-br-sm border-indigo-100 bg-indigo-50/80 whitespace-pre-wrap'
                             : `rounded-bl-sm border-slate-200 bg-slate-50 ${
@@ -414,7 +414,7 @@ export default function ChatAssistant({
               />
               <button
                 type="button"
-                className="mb-px grid size-7.5 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                className="mb-px grid size-8 shrink-0 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
                 disabled={busy}
                 onClick={() =>
                   onAttachFiles
@@ -424,12 +424,12 @@ export default function ChatAssistant({
                 aria-label="Attach files"
                 title="Attach files (PDF, DOCX, PPTX, TXT, MD, CSV, JSON — max 100 MB)"
               >
-                <ComposerIcon name="plus" size={15} />
+                <ComposerIcon name="plus" size={18} />
               </button>
               <textarea
                 ref={resolvedInputRef}
                 rows={1}
-                className="max-h-[184px] min-w-0 flex-1 self-center resize-none overflow-x-hidden border-0 bg-transparent py-1 text-sm leading-[22px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none"
+                className="max-h-[184px] min-w-0 flex-1 self-center resize-none overflow-x-hidden border-0 bg-transparent py-1 text-[15px] leading-[23px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus-visible:outline-none"
                 aria-label="Message assistant"
                 placeholder="Ask about anything..."
                 value={draft}
@@ -440,7 +440,7 @@ export default function ChatAssistant({
               />
               <button
                 type="submit"
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-deep text-white shadow-xs transition-all hover:bg-[#2a2678] active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                className="grid size-8.5 shrink-0 place-items-center rounded-full bg-brand-deep text-white shadow-xs transition-all hover:bg-[#2a2678] active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
                 aria-label="Send message"
                 disabled={
                   (!draft.trim() && !hasReadyAttachments) ||
@@ -449,7 +449,7 @@ export default function ChatAssistant({
                   configuration?.loading
                 }
               >
-                <ComposerIcon name="send" size={16} />
+                <ComposerIcon name="send" size={18} />
               </button>
             </div>
           </div>

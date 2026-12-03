@@ -60,6 +60,7 @@ export async function processMemoryJob(
     const [conversation] = await db.execute(
       sql`SELECT user_id FROM chat_conversations WHERE id=${job.conversation_id}`,
     )
+    if (!conversation) return false
     owner = conversation.user_id
     const credentials = await providerCredentials(db, owner)
     credentials.model = {

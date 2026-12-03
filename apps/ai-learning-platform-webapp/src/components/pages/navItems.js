@@ -67,6 +67,8 @@ export const TILE_NAV_ITEMS = [
 ]
 
 export const IMPLEMENTED_TILE_IDS = new Set([
+  'exams',
+  'quiz',
   'syllabus',
   'tasks',
   'assessments',

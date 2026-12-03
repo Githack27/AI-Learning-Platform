@@ -15,6 +15,8 @@ import { dailyPuzzleState } from '../puzzles/service.js'
 import { taskOverview, reviewContext } from '../homework/service.js'
 import { reviewForContext } from '../homework/format.js'
 import { notesContext } from '../notes/service.js'
+import { quizOverview } from '../quiz/service.js'
+import { examList } from '../exams/service.js'
 
 // Navigation hints are IDs/filters, never client-supplied page text or identity.
 export const workspaceSchema = z
@@ -29,6 +31,8 @@ export const workspaceSchema = z
       'assessments',
       'code-editor',
       'notes',
+      'quiz',
+      'exams',
     ]),
     taskId: z.uuid().optional(),
     noteId: z.uuid().optional(),
@@ -40,6 +44,13 @@ export const workspaceSchema = z
   .strict()
 
 const pages = [
+  { id: 'exams', title: 'Exams', content: 'Individual supervised written exams. A monthly paper is optional. Half and full subject coverage trigger compulsory papers. Only published human-reviewed results are available. The student starts the paper and checks their camera in Exams.' },
+  {
+    id: 'quiz',
+    title: 'Quiz',
+    content:
+      'Quizzes are conducted once per month, independent of learned topics. Only explicitly published quizzes are available; opening Quiz never creates one. Start only from Quiz after accepting rules. Fullscreen, one attempt per month, random question order, no copy/paste; leaving the tab or fullscreen forfeits the attempt. Server grades instantly and publishes rankings as soon as processed with a ten-minute target maximum. Correct answers are private; do not offer quiz help during an active attempt. Choose the required Class 11/12 subject group in Profile.',
+  },
   {
     id: 'notes',
     title: 'Notes',
@@ -95,7 +106,7 @@ const pages = [
       'Open using the gear at the top right of the left panel. Connect providers, refresh models, select a model, set custom instructions, configure Tavily and private-document retrieval.',
   },
 ]
-const upcoming = ['Exams', 'Quiz']
+const upcoming = ['Meetings']
 const total = sql`count(*) over()`
 const list = (rows) => ({
   items: rows.map(({ total: _total, ...row }) => row),
@@ -304,6 +315,8 @@ export async function applicationContext(
     assessmentState,
     learned,
     savedNotes,
+    quizzes,
+    examItems,
   ] = await Promise.all([
     getSettings(db, session.user.id),
     syllabusPage(db, session, workspace),
@@ -335,6 +348,8 @@ export async function applicationContext(
       query,
       noteId: workspace?.page === 'notes' ? workspace.noteId : undefined,
     }),
+    quizOverview(db, session.user.id),
+    examList(db, session.user.id, 8),
   ])
   const state = {
     readAt: new Date().toISOString(),
@@ -358,6 +373,8 @@ export async function applicationContext(
         'Assessments',
         'Notes',
         'Code Editor',
+        'Quiz',
+        'Exams',
       ],
       comingSoon: upcoming,
       chat: 'The left assistant panel stays available on every page. Chat history menu starts or reopens conversations. The composer model picker switches models; the context bar shows LiteLLM usage/spend and offers compaction at the context limit.',
@@ -366,8 +383,10 @@ export async function applicationContext(
     dailyPuzzle,
     tasks,
     assessments: assessmentState,
+    exams: examItems.map(({title,subject,kind,status,result})=>({title,subject,kind,status,result})),
     learningHistory: learned,
     notes: savedNotes,
+    quizzes,
     homeworkReview: reviewForContext(homeworkReview, query),
     settings: {
       selectedProvider: settings.provider,
@@ -407,6 +426,7 @@ export function trimApplicationContext(context) {
   const lists = [
     context.tasks,
     context.notes,
+    context.quizzes,
     ...Object.values(context.learningHistory || {}).filter((value) =>
       Array.isArray(value?.items),
     ),

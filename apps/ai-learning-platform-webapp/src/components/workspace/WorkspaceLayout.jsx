@@ -7,7 +7,7 @@ const MAX_SPLIT_PERCENT = 85
 const MIN_PANE_PX = 240
 const KEYBOARD_STEP = 5
 
-function WorkspaceIcon({ name, size = 15 }) {
+function WorkspaceIcon({ name, size = 17 }) {
   const paths = {
     'chevron-right': <path d="m10 7 5 5-5 5" />,
     expand: (
@@ -71,12 +71,12 @@ function RestoreRightPill({ label, onClick }) {
   return (
     <button
       type="button"
-      className="inline-flex h-7 min-w-8.5 items-center justify-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 text-xs font-medium text-slate-600 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98]"
+      className="inline-flex h-8 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-3 text-[13px] font-medium text-slate-600 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98]"
       onClick={onClick}
       aria-label={label ? `Restore ${label}` : 'Restore right section'}
       title={label ? `Restore ${label}` : 'Restore right section'}
     >
-      <WorkspaceIcon name="panel-right" size={15} />
+      <WorkspaceIcon name="panel-right" size={16} />
       {label ? <span>{label}</span> : null}
     </button>
   )
@@ -98,9 +98,9 @@ function WorkspaceSection({
       aria-label={label}
       hidden={hidden}
     >
-      <header className="relative z-5 flex h-11 shrink-0 items-center justify-between gap-2 rounded-t-[15px] border-b border-slate-100 bg-white px-3">
+      <header className="relative z-5 flex h-12 shrink-0 items-center justify-between gap-2 rounded-t-[15px] border-b border-slate-100 bg-white px-3.5">
         <div className="flex min-w-0 items-center gap-1">{headerLeft}</div>
-        <div className="flex min-w-0 items-center gap-1">{headerRight}</div>
+        <div className="flex shrink-0 items-center gap-1">{headerRight}</div>
       </header>
       <div
         data-section-body
@@ -113,7 +113,7 @@ function WorkspaceSection({
 }
 
 const iconButtonClass =
-  'grid size-7 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200/60'
+  'grid size-8 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200/60'
 
 /**
  * Single-layout two-section workspace shell with hover-activated bi-directional
@@ -132,6 +132,8 @@ export default function WorkspaceLayout({
   rightLabel = 'Section 2',
   rightTitle = '',
   rightHeader = null,
+  minLeftPx = MIN_PANE_PX,
+  minRightPx = MIN_PANE_PX,
 }) {
   const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT)
   const [viewMode, setViewMode] = useState('split')
@@ -141,16 +143,47 @@ export default function WorkspaceLayout({
     if (revealRight) setViewMode('split')
   }, [revealRight])
 
-  const clampSplit = useCallback((rawPercent, containerWidth) => {
-    let min = MIN_SPLIT_PERCENT
-    let max = MAX_SPLIT_PERCENT
-    if (containerWidth > MIN_PANE_PX * 2) {
-      const pxMin = (MIN_PANE_PX / containerWidth) * 100
-      min = Math.max(MIN_SPLIT_PERCENT, Math.min(45, pxMin))
-      max = 100 - min
-    }
-    return Math.min(max, Math.max(min, Math.round(rawPercent * 10) / 10))
-  }, [])
+  const clampSplit = useCallback(
+    (rawPercent, containerWidth) => {
+      let min = MIN_SPLIT_PERCENT
+      let max = MAX_SPLIT_PERCENT
+      const totalMin = minLeftPx + minRightPx
+      if (containerWidth > totalMin && totalMin > 0) {
+        const leftPct = (minLeftPx / containerWidth) * 100
+        const rightPct = 100 - (minRightPx / containerWidth) * 100
+        min = Math.max(MIN_SPLIT_PERCENT, Math.min(48, leftPct))
+        max = Math.min(MAX_SPLIT_PERCENT, Math.max(52, rightPct))
+        if (min > max) {
+          const share = (minLeftPx / totalMin) * 100
+          min = share
+          max = share
+        }
+      } else if (containerWidth > 0 && totalMin > 0) {
+        const share = (minLeftPx / totalMin) * 100
+        min = share
+        max = share
+      }
+      const rounded = Math.round(rawPercent * 10) / 10
+      const clamped = Math.min(max, Math.max(min, rounded))
+      return Math.round(clamped * 10) / 10
+    },
+    [minLeftPx, minRightPx],
+  )
+
+  useEffect(() => {
+    const el = panesRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width || 0
+      if (width <= 640) return
+      setSplitPercent((prev) => {
+        const next = clampSplit(prev, width)
+        return Math.abs(next - prev) > 0.05 ? next : prev
+      })
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [clampSplit])
 
   const updateSplitFromClientX = useCallback(
     (clientX) => {
@@ -271,13 +304,13 @@ export default function WorkspaceLayout({
       }`}
       data-view-mode={viewMode}
     >
-      <header className="flex h-11 shrink-0 items-center justify-between gap-3 px-1">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-1">
         <span
-          className="font-display inline-flex items-center gap-2 text-base font-semibold tracking-[-0.02em] text-slate-900"
+          className="font-display inline-flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em] text-slate-900"
           aria-label="AI Learning Platform"
         >
-          <span className="grid size-6.5 place-items-center rounded-lg bg-mint text-[#163e39] shadow-2xs ring-1 ring-black/5">
-            <Icon name="independent" size={15} />
+          <span className="grid size-7 place-items-center rounded-lg bg-mint text-[#163e39] shadow-2xs ring-1 ring-black/5">
+            <Icon name="independent" size={17} />
           </span>
           <span>
             learn<span className="text-brand">.</span>
@@ -294,7 +327,7 @@ export default function WorkspaceLayout({
           )}
           <button
             type="button"
-            className="inline-flex h-7.5 items-center rounded-lg border border-slate-200/90 bg-white px-3 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] disabled:opacity-55"
+            className="inline-flex h-8 items-center rounded-lg border border-slate-200/90 bg-white px-3.5 text-[13px] font-semibold text-slate-600 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] disabled:opacity-55"
             disabled={busy}
             onClick={onSignOut}
           >

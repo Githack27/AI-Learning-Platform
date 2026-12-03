@@ -1,4 +1,5 @@
 import { recallTerms } from '../assistant/recall.js'
+import { queueLearningExams } from '../exams/generation.js'
 import { randomUUID } from 'node:crypto'
 import { and, eq, desc, inArray, sql } from 'drizzle-orm'
 import {
@@ -39,6 +40,7 @@ export async function trackChapterLearning(db, owner, turn, options) {
   const credentials = await providerCredentials(db, owner)
   const call = (name, input) =>
     runSkill(name, { credentials, input, ...options })
+  const examOutline = { call, cache: options.cache, contextWindow: credentials.model.contextWindow }
   const cited = [
     ...new Set((turn.citations || []).map((c) => c.documentId)),
   ].slice(0, 2)
@@ -121,13 +123,16 @@ export async function trackChapterLearning(db, owner, turn, options) {
           ),
         )
     }
-    if (JSON.stringify(chapter.plan.curriculum) !== JSON.stringify(curriculum))
+    if (Object.entries(curriculum).some(([key, value]) => chapter.plan.curriculum?.[key] !== value))
       continue
     const [existing] = await db
       .select({ id: assessments.id })
       .from(assessments)
       .where(eq(assessments.chapter_id, chapter.id))
-    if (existing) continue
+    if (existing) {
+      await queueLearningExams(db, owner, turn, chapter, curriculum, examOutline)
+      continue
+    }
     const missingTerms = recallTerms(
       chapter.plan.topics
         .filter((t) => !chapter.progress[t.id])
@@ -169,7 +174,18 @@ export async function trackChapterLearning(db, owner, turn, options) {
         .returning()
       return saved
     })
-    if (!chapterReady(chapter.plan, chapter.progress)) continue
+    if (!chapterReady(chapter.plan, chapter.progress)) {
+      await queueLearningExams(db, owner, turn, chapter, curriculum, examOutline)
+      continue
+    }
+    // An unavailable exam model must not discard a completed chapter assessment,
+    // and a failed assessment generation must not discard a compulsory exam job.
+    let schedulingError
+    try {
+      await queueLearningExams(db, owner, turn, chapter, curriculum, examOutline)
+    } catch (error) {
+      schedulingError = error
+    }
     const { value: paper } = await call('assessment_create', {
       plan: chapter.plan,
       text,
@@ -186,6 +202,7 @@ export async function trackChapterLearning(db, owner, turn, options) {
           sql`UPDATE chat_turns SET assistant_content=assistant_content || ${`\n\n**Chapter assessment ready:** ${saved.content.title}. Open **Assessments** to download the question PDF, write numbered answers on paper, and submit one scanned PDF.`} WHERE id=${turn.id}`,
         )
     })
+    if (schedulingError) throw schedulingError
   }
 }
 

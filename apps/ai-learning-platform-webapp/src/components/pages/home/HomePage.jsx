@@ -1,15 +1,14 @@
+import { useLeaderboard } from '../quiz/useLeaderboard.js'
 import { useState } from 'react'
 import TileCard from '../../ui/TileCard.jsx'
 import { IMPLEMENTED_TILE_IDS, TILE_NAV_ITEMS } from '../navItems.js'
 import {
+  ActivityTracker,
   DailyPuzzleBanner,
-  DashboardActivityDock,
+  HomeWorkspaceSections,
   QuizLeaderboardBanner,
-  StudyCadenceStrip,
 } from './HomeDashboardSections.jsx'
 import { useHomeDashboard } from './useHomeDashboard.js'
-
-const WEEKDAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
 function formatGreetingDate(date) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -95,8 +94,8 @@ function NavTileIcon({ name }) {
 
   return (
     <svg
-      width="20"
-      height="20"
+      width="23"
+      height="23"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -119,18 +118,18 @@ export default function HomePage({
   user,
   onNavigate,
   dailyPuzzleActive,
-  studyCadence,
+  activity,
   leaderboard = null,
   upcomingMeetings = [],
   pendingReplies = [],
 }) {
   const [today] = useState(() => new Date())
   const live = useHomeDashboard(user.id)
-  const todayKey = WEEKDAY_KEYS[today.getDay()]
+  const { board: quizBoard } = useLeaderboard(live.quizId)
 
   return (
     <div className="@container flex min-h-full w-full flex-1 flex-col gap-5 p-6 sm:p-8">
-      <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-end @2xl:justify-between">
+      <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
         <div>
           <time
             dateTime={formatIsoDate(today)}
@@ -143,9 +142,9 @@ export default function HomePage({
           </h1>
         </div>
 
-        <StudyCadenceStrip
-          activeDays={studyCadence ?? live.studyCadence}
-          todayKey={todayKey}
+        <ActivityTracker
+          activity={activity ?? live.activity}
+          onNavigate={onNavigate}
         />
       </div>
 
@@ -154,30 +153,44 @@ export default function HomePage({
         onOpenPuzzle={() => onNavigate?.('daily-puzzle')}
       />
 
-      <div className="flex flex-1 flex-col gap-5 @5xl:grid @5xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] @5xl:items-stretch">
-        <div className="flex flex-col justify-between gap-5">
-          <section aria-label="Workspace tiles" className="@container w-full">
-            <div className="grid grid-cols-2 justify-items-center gap-4 @md:grid-cols-4 @md:gap-5 @2xl:grid-cols-[repeat(auto-fit,minmax(min(100%,116px),1fr))]">
-              {TILE_NAV_ITEMS.map((item) => (
-                <TileCard
-                  key={item.id}
-                  title={item.label}
-                  onClick={
-                    IMPLEMENTED_TILE_IDS.has(item.id)
-                      ? () => onNavigate?.(item.id)
-                      : undefined
-                  }
-                  iconBg={item.iconBg}
-                  icon={<NavTileIcon name={item.icon} />}
-                />
-              ))}
-            </div>
-          </section>
-
-          <QuizLeaderboardBanner leaderboard={leaderboard} />
+      <section aria-label="Workspace tiles" className="@container w-full">
+        <div className="grid grid-cols-2 justify-items-center gap-4 @md:grid-cols-4 @md:gap-5 @2xl:grid-cols-[repeat(auto-fit,minmax(min(100%,118px),1fr))]">
+          {TILE_NAV_ITEMS.map((item) => (
+            <TileCard
+              key={item.id}
+              title={item.label}
+              onClick={
+                IMPLEMENTED_TILE_IDS.has(item.id)
+                  ? () => onNavigate?.(item.id)
+                  : undefined
+              }
+              iconBg={item.iconBg}
+              icon={<NavTileIcon name={item.icon} />}
+            />
+          ))}
         </div>
+      </section>
 
-        <DashboardActivityDock
+      <div className="flex flex-col gap-4">
+        {(live.quizId || leaderboard) && (
+          <QuizLeaderboardBanner
+            leaderboard={
+              leaderboard ||
+              (quizBoard
+                ? {
+                    ...quizBoard,
+                    userRank: quizBoard.yourRank,
+                    entries: quizBoard.entries.map((row) => ({
+                      ...row,
+                      label: `${row.name} - ${row.points}`,
+                    })),
+                  }
+                : null)
+            }
+          />
+        )}
+
+        <HomeWorkspaceSections
           userId={user.id}
           pendingTasks={live.pendingTasks}
           pendingAssessments={live.pendingAssessments}

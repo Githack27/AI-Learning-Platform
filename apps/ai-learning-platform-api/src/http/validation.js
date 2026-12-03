@@ -18,6 +18,7 @@ const school = z
     ...institution,
     education_board_id: id,
     school_class_id: id,
+    school_group_id: optionalId,
     academic_start_year: year,
     academic_end_year: year,
   })
