@@ -47,6 +47,12 @@ export const TILE_NAV_ITEMS = [
     iconBg: 'bg-slate-800',
   },
   {
+    id: 'coding-progress',
+    label: 'Coding progress',
+    icon: 'assessments',
+    iconBg: 'bg-indigo-700',
+  },
+  {
     id: 'notes',
     label: 'Notes',
     icon: 'notes',
@@ -73,6 +79,7 @@ export const IMPLEMENTED_TILE_IDS = new Set([
   'tasks',
   'assessments',
   'code-editor',
+  'coding-progress',
   'notes',
   'profile',
   'daily-puzzle',

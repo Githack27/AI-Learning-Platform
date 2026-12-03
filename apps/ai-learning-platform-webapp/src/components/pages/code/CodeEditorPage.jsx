@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChallengeSession, HintButton } from './ChallengeSession.jsx'
 import SourceEditor from './SourceEditor.jsx'
 import { executeCode } from './codeClient.js'
 import { CheckIcon, CopyIcon } from '../../ui/Icons.jsx'
@@ -83,15 +84,58 @@ export default function CodeEditorPage({
   problems = [],
   languages = CODE_LANGUAGES,
   onRun,
-  onAskAssistant,
+  userId,
+  initialProblemId = '',
+  pending,
+  onJudged,
+  challengeNotice,
 }) {
   const editorRef = useRef(null)
   const activeRequest = useRef(null)
   const requestVersion = useRef(0)
   const [theme, setTheme] = useState(readStoredTheme)
-  const [selectedProblemId, setSelectedProblemId] = useState('')
-  const [language, setLanguage] = useState('')
-  const [code, setCode] = useState('')
+  const [selectedProblemId, setSelectedProblemId] = useState(initialProblemId)
+  const draftKey = (id, lang) =>
+    'coding-draft:' + userId + ':' + (id || 'scratch') + ':' + lang
+  function readDraft(id, lang) {
+    try {
+      return sessionStorage.getItem(draftKey(id, lang)) || ''
+    } catch {
+      return ''
+    }
+  }
+  const [language, setLanguage] = useState(() =>
+    readDraft(initialProblemId, 'language'),
+  )
+  const [code, setCode] = useState(() => readDraft(initialProblemId, language))
+  const sourceKey = draftKey(selectedProblemId, language)
+  const languageKey = draftKey(selectedProblemId, 'language')
+  useEffect(() => {
+    if (!language) return
+    function save() {
+      try {
+        sessionStorage.setItem(sourceKey, code)
+        sessionStorage.setItem(languageKey, language)
+      } catch {
+        /* Storage may be disabled. */
+      }
+    }
+    const timer = setTimeout(save, 300)
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [code, language, sourceKey, languageKey])
+  function flushDraft() {
+    if (language)
+      try {
+        sessionStorage.setItem(sourceKey, code)
+        sessionStorage.setItem(languageKey, language)
+      } catch {
+        /* Keep the in-memory draft. */
+      }
+  }
   const [output, setOutput] = useState(null)
   const [running, setRunning] = useState(false)
   const [checking, setChecking] = useState(false)
@@ -104,6 +148,9 @@ export default function CodeEditorPage({
   const isDark = theme === 'dark'
   const selectedProblem =
     problems.find((item) => item.id === selectedProblemId) ?? null
+  const availableLanguages = selectedProblemId
+    ? languages.filter((l) => !['xml', 'css', 'json'].includes(l.id))
+    : languages
   const lines = code.split('\n')
 
   function toggleTheme() {
@@ -114,23 +161,25 @@ export default function CodeEditorPage({
 
   function handleSelectLanguage(langId) {
     invalidateResult()
+    flushDraft()
+    setCode(
+      readDraft(selectedProblemId, langId) || (!selectedProblemId ? code : ''),
+    )
     setLanguage(langId)
     requestAnimationFrame(() => editorRef.current?.focus())
   }
 
   function handleSelectProblem(problemId) {
     invalidateResult()
+    flushDraft()
     setSelectedProblemId(problemId)
-    setOutput(null)
-    if (!problemId) return
-    const next = problems.find((item) => item.id === problemId)
-    if (next?.language) {
-      setLanguage(next.language)
-    }
-    if (next && typeof next.starterCode === 'string') {
-      setCode(next.starterCode)
-      setCursor({ line: 1, column: 1 })
-    }
+    const saved = readDraft(problemId, 'language')
+    const initial = saved || language
+    const nextLanguage =
+      problemId && ['xml', 'css', 'json'].includes(initial) ? '' : initial
+    setLanguage(nextLanguage)
+    setCode(readDraft(problemId, nextLanguage))
+    setCursor({ line: 1, column: 1 })
   }
 
   function invalidateResult() {
@@ -246,7 +295,7 @@ export default function CodeEditorPage({
 
         <div className="flex flex-wrap items-center gap-2">
           <LanguageDropdown
-            languages={languages}
+            languages={availableLanguages}
             value={language}
             isDark={isDark}
             onChange={handleSelectLanguage}
@@ -288,57 +337,57 @@ export default function CodeEditorPage({
             </>
           )}
 
-          {onAskAssistant && (code.trim() || selectedProblem) && (
-            <button
-              type="button"
-              onClick={() =>
-                onAskAssistant({ code, problem: selectedProblem, language })
-              }
-              className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition ${
-                isDark
-                  ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
-              }`}
-            >
-              Ask assistant
-            </button>
+          {(code.trim() || selectedProblem) && (
+            <HintButton
+              key={selectedProblemId + language}
+              problem={selectedProblem}
+              language={language}
+              code={code}
+            />
           )}
-
           <button
             type="button"
-            disabled={!language || !code.trim() || running || checking}
+            disabled={
+              !language ||
+              !code.trim() ||
+              running ||
+              checking ||
+              (selectedProblemId && language === 'sql')
+            }
             onClick={() => handleExecute('check')}
             className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold disabled:opacity-40 ${isDark ? 'border-slate-700 text-slate-200' : 'border-slate-200 text-slate-700'}`}
           >
             {checking ? 'Checking...' : 'Check'}
           </button>
-          <button
-            type="button"
-            disabled={!language || !code.trim() || running || checking}
-            onClick={() => handleExecute('run')}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition ${
-              isDark
-                ? 'bg-white text-slate-950 hover:bg-slate-200 disabled:bg-slate-800 disabled:text-slate-500'
-                : 'bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400'
-            }`}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
+          {!selectedProblemId && (
+            <button
+              type="button"
+              disabled={!language || !code.trim() || running || checking}
+              onClick={() => handleExecute('run')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition ${
+                isDark
+                  ? 'bg-white text-slate-950 hover:bg-slate-200 disabled:bg-slate-800 disabled:text-slate-500'
+                  : 'bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400'
+              }`}
             >
-              <path d="M6 4.5 20 12 6 19.5V4.5Z" />
-            </svg>
-            <span>
-              {running
-                ? 'Running'
-                : ['xml', 'css'].includes(language)
-                  ? 'Validate'
-                  : 'Run'}
-            </span>
-          </button>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M6 4.5 20 12 6 19.5V4.5Z" />
+              </svg>
+              <span>
+                {running
+                  ? 'Running'
+                  : ['xml', 'css'].includes(language)
+                    ? 'Validate'
+                    : 'Run'}
+              </span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -354,13 +403,36 @@ export default function CodeEditorPage({
           <SelectedProblemBanner
             problem={selectedProblem}
             isDark={isDark}
-            onClearSelection={() => setSelectedProblemId('')}
+            onClearSelection={() => handleSelectProblem('')}
           />
 
+          {challengeNotice && (
+            <p role="status" className="px-4 py-2 text-xs">
+              {challengeNotice}
+            </p>
+          )}
+          {selectedProblemId && !selectedProblem && !challengeNotice && (
+            <button
+              className="p-3 text-sm"
+              onClick={() => handleSelectProblem('')}
+            >
+              This challenge has closed. Return to scratchpad.
+            </button>
+          )}
+          {selectedProblem && (
+            <ChallengeSession
+              key={selectedProblem.id}
+              problem={selectedProblem}
+              code={code}
+              language={language}
+              pending={pending}
+              onJudged={onJudged}
+            />
+          )}
           <div className="grid min-h-0 flex-1 grid-cols-1 @3xl:grid-cols-[minmax(0,1.45fr)_minmax(260px,0.85fr)]">
             {!language ? (
               <LanguageGate
-                languages={languages}
+                languages={availableLanguages}
                 isDark={isDark}
                 onSelect={handleSelectLanguage}
               />
@@ -382,6 +454,7 @@ export default function CodeEditorPage({
               output={output}
               running={running}
               checking={checking}
+              showInput={!selectedProblemId}
               stdin={stdin}
               onStdinChange={(value) => {
                 invalidateResult()

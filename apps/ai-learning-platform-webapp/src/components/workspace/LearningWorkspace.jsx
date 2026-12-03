@@ -18,7 +18,8 @@ import { useAssistantSettings } from '../chat/useAssistantSettings.js'
 import HomeworkNotifications from '../pages/tasks/HomeworkNotifications.jsx'
 
 const QuizPage = lazy(() => import('../pages/quiz/QuizPage.jsx'))
-const CodeEditorPage = lazy(() => import('../pages/code/CodeEditorPage.jsx'))
+const ChallengeStudio = lazy(() => import('../pages/code/ChallengeStudio.jsx'))
+const CodingProgress = lazy(() => import('../pages/code/CodingProgress.jsx'))
 
 /**
  * Authenticated single-layout workspace combining the Personal Assistant chat,
@@ -33,6 +34,7 @@ export default function LearningWorkspace({
   error,
 }) {
   const configuration = useAssistantSettings()
+  const [initialProblemId, setInitialProblemId] = useState('')
   const [page, setPage] = useState('home')
   const [syllabusContext, setSyllabusContext] = useState(null)
   const [taskContext, setTaskContext] = useState(null)
@@ -62,7 +64,8 @@ export default function LearningWorkspace({
     ...(page === 'notes' ? noteContext : {}),
   })
   const [revealRight, setRevealRight] = useState(0)
-  const navigate = (next) => {
+  const navigate = (next, problemId = '') => {
+    setInitialProblemId(typeof problemId === 'string' ? problemId : '')
     if (next !== page) {
       setSyllabusContext(null)
       setTaskContext(null)
@@ -218,7 +221,13 @@ export default function LearningWorkspace({
               }}
             />
           ) : page === 'exams' ? (
-            <Suspense fallback={<p className="p-8 text-sm text-slate-500">Opening examination hall…</p>}>
+            <Suspense
+              fallback={
+                <p className="p-8 text-sm text-slate-500">
+                  Opening examination hall…
+                </p>
+              }
+            >
               <ExamsPage key={user.id} user={user} />
             </Suspense>
           ) : page === 'quiz' ? (
@@ -229,6 +238,12 @@ export default function LearningWorkspace({
             >
               <QuizPage user={user} onOpenProfile={() => navigate('profile')} />
             </Suspense>
+          ) : page === 'coding-progress' ? (
+            <Suspense
+              fallback={<p className="p-6">Loading coding progress...</p>}
+            >
+              <CodingProgress onOpen={(id) => navigate('code-editor', id)} />
+            </Suspense>
           ) : page === 'code-editor' ? (
             <Suspense
               fallback={
@@ -237,18 +252,10 @@ export default function LearningWorkspace({
                 </p>
               }
             >
-              <CodeEditorPage
-                onAskAssistant={(payload) => {
-                  if (!payload?.code?.trim() && !payload?.problem?.title) return
-                  const header = payload.problem?.title
-                    ? `Help me with "${payload.problem.title}". `
-                    : 'Review this code and help me understand it:'
-                  const snippet = payload.code?.trim()
-                    ? `\n\`\`\`${payload.language || ''}\n${payload.code}\n\`\`\``
-                    : ''
-                  chat.setDraft(`${header}${snippet}`.trim())
-                  chat.focusInput()
-                }}
+              <ChallengeStudio
+                key={user.id}
+                userId={user.id}
+                initialProblemId={initialProblemId}
               />
             </Suspense>
           ) : page === 'notes' ? (

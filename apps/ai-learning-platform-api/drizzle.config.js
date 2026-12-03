@@ -13,6 +13,7 @@ export default defineConfig({
     './src/db/notes-schema.js',
     './src/db/quiz-schema.js',
     './src/db/exam-schema.js',
+    './src/db/coding-schema.js',
   ],
   out: './drizzle',
   dbCredentials: { url: process.env.DATABASE_URL || '' },

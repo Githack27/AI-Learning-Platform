@@ -312,33 +312,20 @@ export async function main(argv = process.argv.slice(2)) {
       '--wait-timeout',
       '360',
     ])
-    if (
-      !mode.core &&
-      (env.KNOWLEDGE_EMBEDDING_MODEL || 'local-embedding') === 'local-embedding'
-    ) {
-      const embedding = (
-        env.OLLAMA_EMBEDDING_MODEL || 'ollama/nomic-embed-text'
-      ).replace(/^ollama\//, '')
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(embedding))
-        throw new Error('Invalid Ollama embedding model name.')
-      try {
-        await run(
-          'docker',
-          [
-            ...composeArgs(mode),
-            'exec',
-            '-T',
-            'ollama',
-            'ollama',
-            'show',
-            embedding,
-          ],
-          {},
-          { capture: true },
-        )
-      } catch {
-        console.log('Installing the local textbook embedding model.')
-        await compose(['exec', '-T', 'ollama', 'ollama', 'pull', embedding])
+    if (!mode.core) {
+      const models = [env.OLLAMA_CHAT_MODEL || 'ollama_chat/llama3.2:3b']
+      if ((env.KNOWLEDGE_EMBEDDING_MODEL || 'local-embedding') === 'local-embedding')
+        models.push(env.OLLAMA_EMBEDDING_MODEL || 'ollama/nomic-embed-text')
+      for (const configured of new Set(models)) {
+        const model = configured.replace(/^ollama(?:_chat)?\//, '')
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(model))
+          throw new Error('Invalid Ollama model name.')
+        try {
+          await run('docker', [...composeArgs(mode), 'exec', '-T', 'ollama', 'ollama', 'show', model], {}, { capture: true })
+        } catch {
+          console.log('Installing local model ' + model)
+          await compose(['exec', '-T', 'ollama', 'ollama', 'pull', model])
+        }
       }
     }
     await cleanupProject({ images: false })
@@ -347,7 +334,7 @@ export async function main(argv = process.argv.slice(2)) {
     )
     if (!mode.core)
       console.log(
-        `LiteLLM: http://127.0.0.1:${env.LITELLM_PORT || 38400}/ui. Pull a model separately with npm run models:pull -- llama3.2:3b.`,
+        `LiteLLM: http://127.0.0.1:${env.LITELLM_PORT || 38400}/ui.`,
       )
   } else if (command === 'check') {
     for (const settings of [

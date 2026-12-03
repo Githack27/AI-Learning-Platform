@@ -16,6 +16,7 @@ import { taskOverview, reviewContext } from '../homework/service.js'
 import { reviewForContext } from '../homework/format.js'
 import { notesContext } from '../notes/service.js'
 import { quizOverview } from '../quiz/service.js'
+import { codingTutorContext } from '../challenges/service.js'
 import { examList } from '../exams/service.js'
 
 // Navigation hints are IDs/filters, never client-supplied page text or identity.
@@ -30,6 +31,7 @@ export const workspaceSchema = z
       'tasks',
       'assessments',
       'code-editor',
+      'coding-progress',
       'notes',
       'quiz',
       'exams',
@@ -57,11 +59,12 @@ const pages = [
     content:
       'Student-owned plain text notes by default, or Markdown with editable source and rendered preview. Save note or Ctrl+S saves title, topic and raw text as .txt/.md in application storage. Only saved notes are visible to the tutor; browser drafts are not saved notes. Notes are optional study aids, not evidence of mastery.',
   },
+  { id: 'coding-progress', title: 'Coding Progress', content: 'Open any active weekly challenge directly in Code Studio. Track attempted and solved problems, submissions and time and space efficiency across weeks.' },
   {
     id: 'code-editor',
     title: 'Code Editor',
     content:
-      'Code Studio has language-aware indentation and bracket handling. Check validates syntax and applicable types in the backend. Run compiles/interprets in a dedicated, network-restricted worker; code receives no app credentials. Python checks annotations, JavaScript checks inferred types, HTML/CSS are validated, and SQL runs in an isolated in-memory SQLite database. Program input comes from stdin. Compiler diagnostics link to source lines. Ask assistant sends selected code in the learner message.',
+      'Code Studio has language-aware indentation and bracket handling. Check validates syntax and applicable types in the backend. Run compiles/interprets in a dedicated, network-restricted worker; code receives no app credentials. Python checks annotations, JavaScript checks inferred types, HTML/CSS are validated, and SQL runs in an isolated in-memory SQLite database. Program input comes from stdin. Compiler diagnostics link to source lines. Choose Challenges for at least ten weekly coding problems across four difficulty levels. Run samples or Submit for private judging. Ask assistant opens a dedicated hint coach.',
   },
   {
     id: 'assessments',
@@ -317,6 +320,7 @@ export async function applicationContext(
     savedNotes,
     quizzes,
     examItems,
+    codingChallenges,
   ] = await Promise.all([
     getSettings(db, session.user.id),
     syllabusPage(db, session, workspace),
@@ -326,7 +330,7 @@ export async function applicationContext(
     taskOverview(db, session.user.id),
     workspace?.page === 'tasks' ||
     (workspace?.page !== 'assessments' &&
-      !/\bassessment\b/i.test(query) &&
+      !/\b(assessment|coding|code studio|programming challenge)\b/i.test(query) &&
       (/homework|task|submitted|mistake|wrong|my answer|review|grade/i.test(
         query,
       ) ||
@@ -350,6 +354,7 @@ export async function applicationContext(
     }),
     quizOverview(db, session.user.id),
     examList(db, session.user.id, 8),
+    codingTutorContext(db, session.user.id),
   ])
   const state = {
     readAt: new Date().toISOString(),
@@ -373,6 +378,7 @@ export async function applicationContext(
         'Assessments',
         'Notes',
         'Code Editor',
+        'Coding Progress',
         'Quiz',
         'Exams',
       ],
@@ -382,6 +388,7 @@ export async function applicationContext(
     profile: session,
     dailyPuzzle,
     tasks,
+    codingChallenges,
     assessments: assessmentState,
     exams: examItems.map(({title,subject,kind,status,result})=>({title,subject,kind,status,result})),
     learningHistory: learned,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { lessonCaptureSchema } from './memory-contracts.js'
 import { completion, countTokens, gatewayModel } from './gateway.js'
 import { decisionSchema } from '../homework/contracts.js'
+import { designSchema, estimateSchema, hintSchema } from '../challenges/contracts.js'
 import { examDecision } from '../exams/contracts.js'
 import { outlineSchema } from '../exams/outline.js'
 import {
@@ -22,6 +23,9 @@ function defineSkill(file, schema, maxTokens, minTokens = 1500) {
   return Object.freeze({ file, schema, instructions, maxTokens, minTokens })
 }
 export const skills = Object.freeze({
+  coding_generate: defineSkill('coding_generate.md', designSchema, 2000, 450),
+  coding_evaluate: defineSkill('coding_evaluate.md', estimateSchema, 320, 80),
+  coding_hint: defineSkill('coding_hint.md', hintSchema, 160, 40),
   exam_outline: defineSkill('exam_outline.md', outlineSchema, 7500),
   exam_create: defineSkill('exam_create.md', examDecision, 9000),
   lesson_capture: defineSkill(

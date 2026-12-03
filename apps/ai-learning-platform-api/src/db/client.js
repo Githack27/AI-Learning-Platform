@@ -1,3 +1,4 @@
+import * as codingSchema from './coding-schema.js'
 import * as quizSchema from './quiz-schema.js'
 import * as examSchema from './exam-schema.js'
 import postgres from 'postgres'
@@ -37,6 +38,7 @@ export function connectDatabase(url = process.env.DATABASE_URL, options = {}) {
         ...memorySchema,
         ...notesSchema,
         ...quizSchema,
+        ...codingSchema,
         ...examSchema,
       },
     }),

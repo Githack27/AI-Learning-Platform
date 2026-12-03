@@ -134,6 +134,20 @@
       "when": 1796428800003,
       "tag": "0018_learning_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796428800004,
+      "tag": "0019_weekly_coding_challenges",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796428800005,
+      "tag": "0020_expand_weekly_coding_sets",
+      "breakpoints": true
     }
   ]
 }

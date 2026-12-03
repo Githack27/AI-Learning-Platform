@@ -3,6 +3,7 @@ export default function CodeConsolePane({
   running = false,
   checking = false,
   stdin = '',
+  showInput = true,
   onStdinChange,
   onNavigateDiagnostic,
   isDark = true,
@@ -62,7 +63,7 @@ export default function CodeConsolePane({
         )}
       </div>
 
-      <details
+      {showInput && <details
         className={`border-b px-4 py-2 text-xs ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}
       >
         <summary className="cursor-pointer">Program input (stdin)</summary>
@@ -75,7 +76,7 @@ export default function CodeConsolePane({
           placeholder="Input supplied before your program runs"
           className={`mt-2 w-full resize-y rounded border p-2 font-mono text-xs ${isDark ? 'border-slate-700 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-900'}`}
         />
-      </details>
+      </details>}
 
       <div className="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed">
         {running || checking ? (

@@ -135,7 +135,7 @@ export function contextMessages(credentials, history, message, context) {
   ].join('\n\n')
   return {
     messages: [
-      { role: 'system', content: instructions },
+      { role: 'system', content: instructions + ' Coding tasks in Code Studio are weekly coding challenges. When asked for a coding task, use APPLICATION_STATE.codingChallenges to offer an active title and difficulty, and direct the learner to Coding Progress or the Challenges selector. If there is no active set, explain that the scheduler is preparing it. Never claim you created a challenge in chat. For help solving an active challenge, offer only an indirect thinking question or direct the learner to Ask assistant in Code Studio. Never provide its solution, algorithm, code, or private tests.' },
       ...(credentials.instructions
         ? [
             {

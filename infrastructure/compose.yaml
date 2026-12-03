@@ -23,6 +23,8 @@ x-api-environment: &api-environment
   LITELLM_BASE_URL: http://litellm:4000/v1
   LITELLM_API_KEY: ${LITELLM_MASTER_KEY:?Run npm run setup}
   PYTHON_SERVICE_URL: http://python:8000
+  CODING_LOCAL_MODEL: ${OLLAMA_CHAT_MODEL:-ollama_chat/llama3.2:3b}
+  OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-4096}
   CODE_RUNNER_URL: http://code-runner:8000
   NOTES_DIRECTORY: /app/data/notes
   MILVUS_URI: http://milvus:19530

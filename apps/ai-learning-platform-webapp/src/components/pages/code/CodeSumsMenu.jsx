@@ -35,7 +35,7 @@ export function CodeSumsDropdown({
   const selected = problems.find((item) => item.id === selectedId) ?? null
 
   return (
-    <div ref={rootRef} className="relative @4xl:hidden">
+    <div ref={rootRef} className={problems.length ? "relative @4xl:hidden" : "relative"}>
       <button
         type="button"
         aria-expanded={open}
@@ -52,7 +52,7 @@ export function CodeSumsDropdown({
         }`}
       >
         <span className="max-w-[140px] truncate">
-          {selected ? selected.title : 'Tasks'}
+          {selected ? selected.title : 'Challenges'}
         </span>
         {problems.length > 0 && (
           <span
@@ -71,8 +71,8 @@ export function CodeSumsDropdown({
       {open && (
         <div
           role="menu"
-          aria-label="Coding tasks menu"
-          className={`absolute top-[calc(100%+8px)] left-0 z-30 flex min-w-[230px] max-w-[300px] flex-col gap-0.5 rounded-xl border p-1.5 shadow-xl ${
+          aria-label="Coding challenges menu"
+          className={`absolute top-[calc(100%+8px)] left-0 z-30 flex max-h-[50dvh] min-w-[230px] max-w-[300px] flex-col gap-0.5 overflow-y-auto rounded-xl border p-1.5 shadow-xl ${
             isDark
               ? 'border-slate-800 bg-slate-900 shadow-black/50'
               : 'border-slate-200 bg-white shadow-slate-900/10'
@@ -84,7 +84,7 @@ export function CodeSumsDropdown({
                 isDark ? 'text-slate-400' : 'text-slate-500'
               }`}
             >
-              No coding tasks
+              Weekly challenges are being prepared
             </p>
           ) : (
             problems.map((problem, index) => {
@@ -140,7 +140,7 @@ export function CodeSumsSidebar({
 
   return (
     <aside
-      aria-label="Coding tasks list"
+      aria-label="Coding challenges list"
       className={`hidden w-[270px] shrink-0 flex-col border-r @4xl:flex ${
         isDark
           ? 'border-slate-800/90 bg-[#181818]'
@@ -157,7 +157,7 @@ export function CodeSumsSidebar({
             isDark ? 'text-slate-400' : 'text-slate-500'
           }`}
         >
-          Tasks
+          Challenges
         </span>
         <span className="font-mono text-[11px] text-slate-400 tabular-nums">
           {problems.length}

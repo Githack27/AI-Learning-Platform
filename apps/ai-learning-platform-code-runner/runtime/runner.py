@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import resource
 import selectors
 import signal
 import sqlite3
@@ -153,8 +154,13 @@ def diagnostics(text, language):
     return list(unique.values())[:100]
 
 
-def sql_result(code, action):
+def sql_result(code, action, stdin=None):
     connection = sqlite3.connect(":memory:")
+    if stdin is not None:
+        connection.execute("CREATE TABLE input(line_number INTEGER PRIMARY KEY, line TEXT)")
+        connection.executemany("INSERT INTO input VALUES(?,?)", enumerate(stdin.splitlines(), 1))
+        connection.execute("CREATE TABLE tokens(position INTEGER PRIMARY KEY, value TEXT)")
+        connection.executemany("INSERT INTO tokens VALUES(?,?)", enumerate(stdin.split(), 1))
     deadline = time.monotonic() + 3
     connection.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
     denied = {sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH}
@@ -185,7 +191,8 @@ def sql_result(code, action):
             ):
                 cursor = connection.execute(statement)
                 if cursor.description and action == "run":
-                    lines.append(" | ".join(column[0] for column in cursor.description))
+                    if stdin is None:
+                        lines.append(" | ".join(column[0] for column in cursor.description))
                     for row in cursor.fetchmany(501):
                         lines.append(
                             " | ".join(
@@ -225,7 +232,7 @@ def check_and_run(payload):
     )
     if (
         language not in LANGUAGES
-        or action not in ("check", "run")
+        or action not in ("check", "run", "prepare")
         or not isinstance(code, str)
         or not 0 < len(code.encode("utf-8")) <= 65536
     ):
@@ -439,6 +446,8 @@ def check_and_run(payload):
                 ],
             }
     elif language == "sql":
+        if action == "prepare":
+            return {"status": "passed"}
         return {
             **sql_result(code, action),
             "phase": "validate" if action == "check" else "runtime",
@@ -472,6 +481,8 @@ def check_and_run(payload):
             return {**checked, "phase": phase, "diagnostics": items}
         warnings.extend(d for d in items if d["severity"] == "warning")
         phases.append(phase)
+    if action == "prepare":
+        return {"status": "passed", "program": program}
     if action == "check":
         return {
             "status": "passed",
@@ -498,7 +509,16 @@ if __name__ == "__main__":
             os.environ.pop("ED_PAYLOAD_" + str(i), "") for i in range(count)
         )
         payload = json.loads(base64.b64decode(encoded, validate=True))
-        result = check_and_run(payload)
+        if payload.get("action") == "case":
+            if payload["language"] == "sql":
+                result = sql_result(payload["code"], "run", stdin=payload["stdin"])
+                usage = resource.RUSAGE_SELF
+            else:
+                result = execute(payload["program"], payload["stdin"], timeout=5)
+                usage = resource.RUSAGE_CHILDREN
+            result["peakKiB"] = resource.getrusage(usage).ru_maxrss
+        else:
+            result = check_and_run(payload)
         result.update(
             language=payload["language"],
             action=payload.get("action", "run"),
