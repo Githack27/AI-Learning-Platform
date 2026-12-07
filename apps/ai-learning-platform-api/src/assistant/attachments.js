@@ -314,6 +314,7 @@ export async function retrieveAttachmentContext(
   conversationId,
   attachmentIds = [],
   query = '',
+  { selectedOnly = false } = {},
 ) {
   if (!profileId) return { passages: [], overviews: [] }
   const uniqueIds = [...new Set(attachmentIds)]
@@ -321,7 +322,7 @@ export async function retrieveAttachmentContext(
     ? sql`${k.sourceDocuments.classification}->'conversationIds' @> ${JSON.stringify([conversationId])}::jsonb`
     : undefined
   const scopeFilter = uniqueIds.length
-    ? conversationMatch
+    ? conversationMatch && !selectedOnly
       ? or(inArray(k.sourceDocuments.id, uniqueIds), conversationMatch)
       : inArray(k.sourceDocuments.id, uniqueIds)
     : conversationMatch

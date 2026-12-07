@@ -376,6 +376,7 @@ export function useChatState(configuration, workspace) {
         },
       })
       clearTimeout(updateTimer)
+      if (result.message?.usage?.teacherTaskId) window.dispatchEvent(new Event('teacher-tasks-updated'))
       const assistantMessage = {
         repliedAt: new Date().toISOString(),
         ...result.message,

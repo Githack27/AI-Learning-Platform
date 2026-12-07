@@ -1,6 +1,32 @@
 import { useCallback, useRef, useState } from 'react'
 import { useDismissOnOutside } from '../../ui/useDismissOnOutside.js'
 
+const difficultyColors = {
+  Easy: ['bg-emerald-100 text-emerald-800', 'bg-emerald-950 text-emerald-200'],
+  Medium: ['bg-amber-100 text-amber-900', 'bg-amber-950 text-amber-200'],
+  Hard: ['bg-rose-100 text-rose-800', 'bg-rose-950 text-rose-200'],
+  Professional: ['bg-violet-100 text-violet-800', 'bg-violet-950 text-violet-200'],
+}
+
+function DifficultyTag({ difficulty, isDark }) {
+  if (!difficulty) return null
+
+  const [light, dark] = difficultyColors[difficulty] ?? [
+    'bg-slate-100 text-slate-700',
+    'bg-slate-800 text-slate-200',
+  ]
+
+  return (
+    <span
+      className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] leading-tight font-semibold ${
+        isDark ? dark : light
+      }`}
+    >
+      {difficulty}
+    </span>
+  )
+}
+
 function SumsChevron({ open }) {
   return (
     <svg
@@ -35,7 +61,10 @@ export function CodeSumsDropdown({
   const selected = problems.find((item) => item.id === selectedId) ?? null
 
   return (
-    <div ref={rootRef} className={problems.length ? "relative @4xl:hidden" : "relative"}>
+    <div
+      ref={rootRef}
+      className={problems.length ? 'relative @4xl:hidden' : 'relative'}
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -109,11 +138,15 @@ export function CodeSumsDropdown({
                         : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  <span className="min-w-0 truncate">
-                    <span className="mr-2 font-mono text-[10.5px] text-slate-400">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 font-mono text-[10.5px] text-slate-400">
                       {String(index + 1).padStart(2, '0')}
                     </span>
-                    {problem.title}
+                    <span className="min-w-0">{problem.title}</span>
+                    <DifficultyTag
+                      difficulty={problem.difficulty}
+                      isDark={isDark}
+                    />
                   </span>
                   {problem.status && (
                     <span className="shrink-0 font-mono text-[10px] text-slate-400">
@@ -191,9 +224,15 @@ export function CodeSumsSidebar({
                 <span>{String(index + 1).padStart(2, '0')}</span>
                 {problem.status && <span>{problem.status}</span>}
               </div>
-              <p className="line-clamp-2 text-xs leading-snug font-medium">
-                {problem.title}
-              </p>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs leading-snug font-medium">
+                  {problem.title}
+                </span>
+                <DifficultyTag
+                  difficulty={problem.difficulty}
+                  isDark={isDark}
+                />
+              </div>
             </button>
           )
         })}
@@ -202,54 +241,30 @@ export function CodeSumsSidebar({
   )
 }
 
-export function SelectedProblemBanner({
+export function SelectedProblemPanel({
   problem,
+  language,
   isDark = true,
   onClearSelection,
 }) {
   if (!problem) return null
 
   return (
-    <div
+    <section
       className={`border-b px-4 py-3 sm:px-5 ${
         isDark
           ? 'border-slate-800 bg-[#252526]'
           : 'border-slate-200 bg-slate-50/80'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            {problem.difficulty && (
-              <span
-                className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                  isDark
-                    ? 'border-slate-700 bg-slate-800 text-slate-300'
-                    : 'border-slate-200 bg-white text-slate-600'
-                }`}
-              >
-                {problem.difficulty}
-              </span>
-            )}
-            <h2
-              className={`font-display text-sm font-semibold ${
-                isDark ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              {problem.title}
-            </h2>
-          </div>
-          {problem.prompt && (
-            <p
-              className={`mt-1.5 text-xs leading-relaxed whitespace-pre-wrap ${
-                isDark ? 'text-slate-300' : 'text-slate-600'
-              }`}
-            >
-              {problem.prompt}
-            </p>
-          )}
-        </div>
-
+      <div className="flex items-start justify-between gap-3">
+        <h2
+          className={`font-display text-sm font-semibold ${
+            isDark ? 'text-white' : 'text-slate-900'
+          }`}
+        >
+          {problem.title}
+        </h2>
         <button
           type="button"
           onClick={onClearSelection}
@@ -262,6 +277,43 @@ export function SelectedProblemBanner({
           Close
         </button>
       </div>
-    </div>
+
+      <div
+        className={`mt-2 grid gap-2 text-xs ${
+          isDark ? 'text-slate-300' : 'text-slate-600'
+        }`}
+      >
+        {problem.prompt && (
+          <p className="leading-relaxed whitespace-pre-wrap">{problem.prompt}</p>
+        )}
+        <p>
+          {problem.inputFormat} {problem.outputFormat}
+        </p>
+        <p>
+          <strong>Constraints</strong> · {problem.constraints}
+        </p>
+        {language === 'sql' && (
+          <p>
+            SQLite provides tokens(position, value) and input(line_number,
+            line), both one-based. Return the required value from a SELECT.
+          </p>
+        )}
+        {problem.samples.map((test, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-2 gap-2 rounded-lg bg-slate-400/10 p-2"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold">Sample input {i + 1}</p>
+              <pre className="mt-1 overflow-x-auto">{test.input}</pre>
+            </div>
+            <div className="min-w-0">
+              <p className="font-semibold">Expected output</p>
+              <pre className="mt-1 overflow-x-auto">{test.output}</pre>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }

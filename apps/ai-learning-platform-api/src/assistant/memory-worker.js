@@ -48,7 +48,7 @@ export async function processMemoryJob(
   const [job] =
     await db.execute(sql`UPDATE conversation_memory_jobs SET status='PROCESSING',lease_token=${lease},locked_until=now()+interval '4 minutes',attempts=attempts+1
  WHERE conversation_id=(SELECT j.conversation_id FROM conversation_memory_jobs j JOIN chat_conversations c ON c.id=j.conversation_id JOIN users u ON u.id=c.user_id JOIN assistant_settings s ON s.user_id=u.id
- WHERE u.is_active=true AND s.selected_model IS NOT NULL AND j.attempts<3 AND j.available_at<=now() AND (j.status='PENDING' OR (j.status='PROCESSING' AND j.locked_until<now()))
+ WHERE u.is_active=true AND u.role_code='STUDENT' AND s.selected_model IS NOT NULL AND j.attempts<3 AND j.available_at<=now() AND (j.status='PENDING' OR (j.status='PROCESSING' AND j.locked_until<now()))
  AND NOT EXISTS(SELECT 1 FROM chat_turns p JOIN chat_conversations pc ON pc.id=p.conversation_id WHERE pc.user_id=u.id AND p.status='PENDING' AND p.created_at>now()-interval '11 minutes')
  ORDER BY j.available_at FOR UPDATE OF j SKIP LOCKED LIMIT 1)
  RETURNING *`)

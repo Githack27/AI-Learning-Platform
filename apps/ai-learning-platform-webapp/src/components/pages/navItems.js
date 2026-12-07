@@ -65,6 +65,12 @@ export const TILE_NAV_ITEMS = [
     iconBg: 'bg-cyan-600',
   },
   {
+    id: 'announcements',
+    label: 'Announcements',
+    icon: 'announcements',
+    iconBg: 'bg-purple-600',
+  },
+  {
     id: 'profile',
     label: 'Profile',
     icon: 'profile',
@@ -72,22 +78,33 @@ export const TILE_NAV_ITEMS = [
   },
 ]
 
-export const IMPLEMENTED_TILE_IDS = new Set([
-  'exams',
-  'quiz',
-  'syllabus',
-  'tasks',
-  'assessments',
-  'code-editor',
-  'coding-progress',
-  'notes',
-  'profile',
-  'daily-puzzle',
-])
+const timeTable = {
+  id: 'time-table',
+  label: 'Time Table',
+  icon: 'time-table',
+  iconBg: 'bg-sky-700',
+}
 
-export const WORKSPACE_PAGES = [
-  HOME_PAGE,
-  ...TILE_NAV_ITEMS.filter((item) => IMPLEMENTED_TILE_IDS.has(item.id)).map(
-    ({ id, label }) => ({ id, label }),
-  ),
+export const TEACHER_TILE_NAV_ITEMS = [
+  ...TILE_NAV_ITEMS.filter(({ id }) =>
+    [
+      'syllabus',
+      'tasks',
+      'exams',
+      'assessments',
+      'notes',
+      'meetings',
+      'announcements',
+    ].includes(id),
+  ).map((item) => (item.id === 'exams' ? { ...item, label: 'Exam' } : item)),
+  timeTable,
+  TILE_NAV_ITEMS.find(({ id }) => id === 'profile'),
 ]
+
+const pagesFromTiles = (tiles) => [
+  HOME_PAGE,
+  ...tiles.map(({ id, label }) => ({ id, label })),
+]
+
+export const WORKSPACE_PAGES = pagesFromTiles(TILE_NAV_ITEMS)
+export const TEACHER_WORKSPACE_PAGES = pagesFromTiles(TEACHER_TILE_NAV_ITEMS)

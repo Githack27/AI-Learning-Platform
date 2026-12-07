@@ -26,24 +26,8 @@ export const estimateSchema = z
   })
   .strict()
 
-export const hintQuestions = {
-  contract:
-    'In your own words, what does one input represent, and what should your program print?',
-  trace:
-    'What values does your program hold after the first two steps of a public sample?',
-  assumption:
-    'Which assumption in your reasoning comes from the statement, and which did you add yourself?',
-  compare:
-    'Can you work through a public sample on paper and compare it with your program one step at a time?',
-  invariant: 'What should still be true after each step of your program?',
-  resources:
-    'As the input grows, which part of your program repeats work or keeps more data?',
-  explain:
-    'How would you describe what your current program does without using programming terms?',
-  decompose: 'Which part of the statement can you already explain confidently?',
-}
 export const hintSchema = z
-  .object({ focus: z.enum(Object.keys(hintQuestions)) })
+  .object({ reply: z.string().trim().min(1).max(2400) })
   .strict()
 
 export function mark(passed, total, assessment, targets) {

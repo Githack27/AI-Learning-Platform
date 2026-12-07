@@ -1,30 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../../lib/api.js'
-export function useHomework(id, statusFilter = 'all', subjectFilter = 'all') {
+export function useHomework(selection, statusFilter = 'all', subjectFilter = 'all') {
   const [subjects, setSubjects] = useState([]),
     [total, setTotal] = useState(0),
     [submissionScore, setSubmissionScore] = useState(null)
   const listTicket = useRef(0)
+  const loadedPages = useRef(1)
+  const [listError, setListError] = useState('')
   const [items, setItems] = useState([]),
     [stats, setStats] = useState(null),
-    [hasMore, setHasMore] = useState(false),
-    [page, setPage] = useState(1)
+    [hasMore, setHasMore] = useState(false)
   const [task, setTask] = useState(null),
     [loading, setLoading] = useState(true),
     [opening, setOpening] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('')
-  const eligible = items.filter(
-    (item) =>
-      (statusFilter === 'all' ||
-        (statusFilter === 'overdue'
-          ? item.isPastDue
-          : item.status === statusFilter)) &&
-      (subjectFilter === 'all' || item.subject === subjectFilter),
-  )
-  const resolvedId =
-    (id && eligible.find((item) => item.id === id)?.id) || ''
+  const resolvedId = selection?.source === 'tutor' &&
+    items.some((item) => item.source === 'tutor' && item.id === selection.id)
+    ? selection.id : ''
   const active = useRef(null),
     pending = useRef(false),
     replay = useRef(null),
@@ -38,41 +32,69 @@ export function useHomework(id, statusFilter = 'all', subjectFilter = 'all') {
     }
   }, [])
   const refresh = useCallback(
-    async (nextPage = 1) => {
+    async (append = false) => {
+      const ticket = ++listTicket.current
+      const first = append ? loadedPages.current + 1 : 1
+      const last = append ? first : loadedPages.current
       try {
-        const ticket = ++listTicket.current
-        const query = new URLSearchParams({ page: String(nextPage) })
-        if (statusFilter !== 'all') query.set('status', statusFilter)
-        if (subjectFilter !== 'all') query.set('subject', subjectFilter)
-        const data = await api('/tasks?' + query)
-        if (ticket !== listTicket.current) return
-        if (!mounted.current) return
-        setItems((rows) =>
-          nextPage === 1
-            ? data.items
-            : [
-                ...rows,
-                ...data.items.filter((t) => !rows.some((r) => r.id === t.id)),
-              ],
-        )
+        let data
+        const received = []
+        for (let page = first; page <= last; page++) {
+          const query = new URLSearchParams({ page: String(page) })
+          if (statusFilter !== 'all') query.set('status', statusFilter)
+          if (subjectFilter !== 'all') query.set('subject', subjectFilter)
+          data = await api('/tasks?' + query)
+          if (ticket !== listTicket.current || !mounted.current) return
+          received.push(...data.items)
+          if (!data.hasMore || page === last) {
+            loadedPages.current = page
+            break
+          }
+        }
+        setItems((rows) => {
+          const combined = append ? [...rows, ...received] : received
+          return [...new Map(combined.map(item => [`${item.source}:${item.id}`, item])).values()]
+        })
         setStats(data.stats)
         setSubjects((data.performanceBySubject || []).map((row) => row.subject))
         setTotal(data.total ?? data.stats.total)
-        setPage(nextPage)
         setHasMore(data.hasMore)
+        setListError('')
       } catch (e) {
-        if (mounted.current) setError(e.message)
+        if (mounted.current && ticket === listTicket.current) {
+          if (e.status === 401 || e.status === 403) {
+            setItems([])
+            setStats(null)
+            setSubjects([])
+            setHasMore(false)
+          }
+          setListError(e.message)
+        }
       } finally {
-        if (mounted.current) setLoading(false)
+        if (mounted.current && ticket === listTicket.current) setLoading(false)
       }
     },
     [statusFilter, subjectFilter],
   )
   useEffect(() => {
+    loadedPages.current = 1
+    setItems([])
+    setHasMore(false)
+    setLoading(true)
     refresh()
     const update = () => refresh()
+    const visibleUpdate = () => { if (!document.hidden) update() }
+    const timer = setInterval(visibleUpdate, 30000)
     window.addEventListener('homework-updated', update)
-    return () => window.removeEventListener('homework-updated', update)
+    window.addEventListener('focus', visibleUpdate)
+    document.addEventListener('visibilitychange', visibleUpdate)
+    return () => {
+      listTicket.current++
+      clearInterval(timer)
+      window.removeEventListener('homework-updated', update)
+      window.removeEventListener('focus', visibleUpdate)
+      document.removeEventListener('visibilitychange', visibleUpdate)
+    }
   }, [refresh])
   const open = useCallback(async (taskId) => {
     controller.current?.abort()
@@ -206,11 +228,11 @@ export function useHomework(id, statusFilter = 'all', subjectFilter = 'all') {
     loading,
     opening,
     busy,
-    error,
+    error: listError || error,
     notice,
     hasMore,
     refresh,
-    loadMore: () => refresh(page + 1),
+    loadMore: () => refresh(true),
     reopen: () => resolvedId && open(resolvedId),
     update,
     updateAnswer,

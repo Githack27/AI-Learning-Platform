@@ -15,7 +15,7 @@ export const STATUS_META = {
   },
   ready: {
     label: 'Assigned',
-    shortLabel: 'Ready',
+    shortLabel: 'Assigned',
     dotClass: 'bg-emerald-600',
     pillClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   },

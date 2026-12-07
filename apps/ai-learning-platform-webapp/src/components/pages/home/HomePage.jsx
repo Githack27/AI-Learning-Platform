@@ -1,7 +1,7 @@
 import { useLeaderboard } from '../quiz/useLeaderboard.js'
 import { useState } from 'react'
 import TileCard from '../../ui/TileCard.jsx'
-import { IMPLEMENTED_TILE_IDS, TILE_NAV_ITEMS } from '../navItems.js'
+import { TILE_NAV_ITEMS } from '../navItems.js'
 import {
   ActivityTracker,
   DailyPuzzleBanner,
@@ -84,6 +84,18 @@ function NavTileIcon({ name }) {
         <path d="m16 10 4.5-2.5v9L16 14v-4Z" />
       </>
     ),
+    announcements: (
+      <>
+        <path d="m3 10.5 16-5v13L3 13.5v-3Z" />
+        <path d="M7 14.7v2.8a1.8 1.8 0 0 0 3.6.2l.4-1.6" />
+      </>
+    ),
+    'time-table': (
+      <>
+        <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+        <path d="M8 4v3M16 4v3M4 10h16M8 14h2M14 14h2M8 17h2" />
+      </>
+    ),
     profile: (
       <>
         <circle cx="12" cy="8.5" r="3.5" />
@@ -109,6 +121,24 @@ function NavTileIcon({ name }) {
   )
 }
 
+export function WorkspaceTiles({ items, onNavigate }) {
+  return (
+    <section aria-label="Workspace tiles" className="@container w-full">
+      <div className="grid grid-cols-2 justify-items-center gap-4 @md:grid-cols-4 @md:gap-5 @2xl:grid-cols-[repeat(auto-fit,minmax(min(100%,118px),1fr))]">
+        {items.map((item) => (
+          <TileCard
+            key={item.id}
+            title={item.label}
+            onClick={() => onNavigate?.(item.id)}
+            iconBg={item.iconBg}
+            icon={<NavTileIcon name={item.icon} />}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 /**
  * Authenticated Home dashboard displaying greeting, non-card weekly cadence track,
  * conditional active daily puzzle banner, responsive workspace tiles, and unified
@@ -128,7 +158,7 @@ export default function HomePage({
   const { board: quizBoard } = useLeaderboard(live.quizId)
 
   return (
-    <div className="@container flex min-h-full w-full flex-1 flex-col gap-5 p-6 sm:p-8">
+    <div className="@container flex min-h-full w-full flex-1 flex-col gap-5 p-4 sm:p-6 @4xl:p-8">
       <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-center @3xl:justify-between">
         <div>
           <time
@@ -153,23 +183,7 @@ export default function HomePage({
         onOpenPuzzle={() => onNavigate?.('daily-puzzle')}
       />
 
-      <section aria-label="Workspace tiles" className="@container w-full">
-        <div className="grid grid-cols-2 justify-items-center gap-4 @md:grid-cols-4 @md:gap-5 @2xl:grid-cols-[repeat(auto-fit,minmax(min(100%,118px),1fr))]">
-          {TILE_NAV_ITEMS.map((item) => (
-            <TileCard
-              key={item.id}
-              title={item.label}
-              onClick={
-                IMPLEMENTED_TILE_IDS.has(item.id)
-                  ? () => onNavigate?.(item.id)
-                  : undefined
-              }
-              iconBg={item.iconBg}
-              icon={<NavTileIcon name={item.icon} />}
-            />
-          ))}
-        </div>
-      </section>
+      <WorkspaceTiles items={TILE_NAV_ITEMS} onNavigate={onNavigate} />
 
       <div className="flex flex-col gap-4">
         {(live.quizId || leaderboard) && (
@@ -193,6 +207,7 @@ export default function HomePage({
         <HomeWorkspaceSections
           userId={user.id}
           pendingTasks={live.pendingTasks}
+          pendingTaskCount={live.pendingTaskCount}
           pendingAssessments={live.pendingAssessments}
           unsavedNote={live.unsavedNote}
           upcomingMeetings={upcomingMeetings}
@@ -200,6 +215,7 @@ export default function HomePage({
           onOpenTasks={() => onNavigate?.('tasks')}
           onOpenAssessments={() => onNavigate?.('assessments')}
           onOpenNotes={() => onNavigate?.('notes')}
+          onOpenMeetings={() => onNavigate?.('meetings')}
         />
       </div>
     </div>

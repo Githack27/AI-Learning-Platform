@@ -66,7 +66,7 @@ export default function PagesDropdown({
 
       {open && (
         <div
-          className="absolute top-[calc(100%+8px)] left-0 z-30 flex min-w-[216px] flex-col gap-0.5 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-950/5"
+          className="absolute top-[calc(100%+8px)] left-0 z-30 flex max-h-[calc(100dvh-7rem)] min-w-[216px] flex-col gap-0.5 overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/10 ring-1 ring-slate-950/5"
           role="menu"
           aria-label="Pages menu"
         >

@@ -26,7 +26,7 @@ export async function trackChapterLearning(db, owner, turn, options) {
     .select(publicUser)
     .from(users)
     .where(and(eq(users.id, owner), eq(users.is_active, true)))
-  if (!user) return
+  if (!user || user.role_code !== 'STUDENT') return
   const profile = await readProfile(db, user),
     details = profile.profile.details || {},
     curriculum = {

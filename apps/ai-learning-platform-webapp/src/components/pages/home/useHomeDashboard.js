@@ -100,11 +100,9 @@ export function useHomeDashboard(userId) {
 
           const puzzleData =
             puzzleRes.status === 'fulfilled' ? puzzleRes.value : null
-          const taskItems =
-            tasksRes.status === 'fulfilled' &&
-            Array.isArray(tasksRes.value?.items)
-              ? tasksRes.value.items
-              : null
+          const taskOverview = tasksRes.status === 'fulfilled' ? tasksRes.value : null
+          const pendingTasks = taskOverview?.pendingItems ??
+            taskOverview?.items?.filter(item => item.status !== 'submitted')
           const assessmentItems =
             assessmentsRes.status === 'fulfilled' &&
             Array.isArray(assessmentsRes.value?.items)
@@ -119,9 +117,8 @@ export function useHomeDashboard(userId) {
               puzzleRes.status === 'fulfilled'
                 ? puzzleData?.progress?.status === 'IN_PROGRESS'
                 : prev.puzzleActive,
-            pendingTasks: taskItems
-              ? taskItems.filter((item) => item.status !== 'submitted')
-              : prev.pendingTasks,
+            pendingTasks: pendingTasks ?? prev.pendingTasks,
+            pendingTaskCount: taskOverview?.stats?.pending ?? pendingTasks?.length ?? prev.pendingTaskCount,
             pendingAssessments: assessmentItems
               ? assessmentItems
                   .filter((item) => item.status !== 'submitted')

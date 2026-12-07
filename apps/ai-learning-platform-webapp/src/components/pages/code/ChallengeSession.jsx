@@ -1,54 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../lib/api.js'
 
-export function HintButton({ problem, code, language }) {
-  const [hint, setHint] = useState(''),
-    [loading, setLoading] = useState(false)
-  const controller = useRef(null)
-  useEffect(() => () => controller.current?.abort(), [])
-  async function ask() {
-    controller.current = new AbortController()
-    setLoading(true)
-    setHint('')
-    try {
-      const result = await api('/coding/hint', {
-        method: 'POST',
-        body: {
-          challengeId: problem?.id || null,
-          language: language || null,
-          code,
-        },
-        signal: AbortSignal.any([
-          controller.current.signal,
-          AbortSignal.timeout(100000),
-        ]),
-      })
-      setHint(result.hint)
-    } catch (e) {
-      if (!controller.current.signal.aborted) setHint(e.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-  return (
-    <div className="flex max-w-sm flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={loading}
-        onClick={ask}
-        className="rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-      >
-        {loading ? 'Thinking…' : 'Ask assistant'}
-      </button>
-      {hint && (
-        <p role="status" className="text-xs">
-          {hint}
-        </p>
-      )}
-    </div>
-  )
-}
-
 export function ChallengeSession({
   problem,
   code,
@@ -131,39 +83,6 @@ export function ChallengeSession({
       aria-label="Challenge judge"
       className="space-y-2 border-b border-slate-400/30 px-4 py-3 text-xs sm:px-5"
     >
-      <details>
-        <summary className="cursor-pointer font-semibold">
-          Input, output and sample cases
-        </summary>
-        <div className="mt-2 grid gap-2">
-          <p>
-            {problem.inputFormat} {problem.outputFormat}
-          </p>
-          <p>
-            <strong>Constraints</strong> · {problem.constraints}
-          </p>
-          {language === 'sql' && (
-            <p>
-              SQLite provides tokens(position, value) and input(line_number,
-              line), both one-based. Return the required value from a SELECT.
-            </p>
-          )}
-          {problem.samples.map((test, i) => (
-            <div
-              key={i}
-              className="grid grid-cols-2 gap-2 rounded-lg bg-slate-400/10 p-2"
-            >
-              <div>
-                Sample input {i + 1}
-                <pre className="mt-1 overflow-auto">{test.input}</pre>
-              </div>
-              <div>
-                Expected output<pre className="mt-1">{test.output}</pre>
-              </div>
-            </div>
-          ))}
-        </div>
-      </details>
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => send('run')}

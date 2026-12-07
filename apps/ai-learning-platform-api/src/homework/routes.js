@@ -20,6 +20,11 @@ export function registerHomeworkRoutes(
   db,
   { redis, fetcher = fetch, worker = false } = {},
 ) {
+  async function student(request) {
+    const user = await authenticatedUser(db, request)
+    if (user.role_code !== 'STUDENT') fail('Only students can complete homework.', 403)
+    return user
+  }
   const cache = assistantCache(redis)
   if (worker) startHomeworkWorker(app, db, { fetcher, cache })
   app.addHook('onRequest', async (request, reply) => {
@@ -27,7 +32,7 @@ export function registerHomeworkRoutes(
       reply.header('Cache-Control', 'private, no-store')
   })
   app.get('/api/tasks', async (request) => {
-    const user = await authenticatedUser(db, request)
+    const user = await student(request)
     const { page, status, subject } = parse(
       z
         .object({
@@ -40,17 +45,17 @@ export function registerHomeworkRoutes(
         .strict(),
       request.query,
     )
-    return taskOverview(db, user.id, page, { status, subject })
+    return taskOverview(db, user.id, page, { status, subject, includeClassTasks: true })
   })
   app.get('/api/tasks/:id/review', async (request) => {
-    const user = await authenticatedUser(db, request)
+    const user = await student(request)
     return submittedTaskReview(db, user.id, parse(z.uuid(), request.params.id))
   })
   app.post('/api/tasks/notifications/claim', async (request) =>
-    claimNotifications(db, (await authenticatedUser(db, request)).id),
+    claimNotifications(db, (await student(request)).id),
   )
   const identify = async (request) => {
-    const user = await authenticatedUser(db, request),
+    const user = await student(request),
       id = parse(z.uuid(), request.params.id)
     if (request.headers['x-workspace-page'] !== 'tasks')
       fail('Open this homework from the Tasks page.', 403)

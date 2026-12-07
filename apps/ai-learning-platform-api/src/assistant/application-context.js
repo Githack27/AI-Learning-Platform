@@ -1,3 +1,5 @@
+import { classTaskSummaries } from '../teachers/tasks/service.js'
+import { teachingContext } from '../teachers/assistant.js'
 import { learningHistory } from './learning-history.js'
 import { assessmentContext } from '../assessments/service.js'
 import { and, or, eq, ne, inArray, desc, sql } from 'drizzle-orm'
@@ -64,7 +66,7 @@ const pages = [
     id: 'code-editor',
     title: 'Code Editor',
     content:
-      'Code Studio has language-aware indentation and bracket handling. Check validates syntax and applicable types in the backend. Run compiles/interprets in a dedicated, network-restricted worker; code receives no app credentials. Python checks annotations, JavaScript checks inferred types, HTML/CSS are validated, and SQL runs in an isolated in-memory SQLite database. Program input comes from stdin. Compiler diagnostics link to source lines. Choose Challenges for at least ten weekly coding problems across four difficulty levels. Run samples or Submit for private judging. Ask assistant opens a dedicated hint coach.',
+      'Code Studio has language-aware indentation and bracket handling. Check validates syntax and applicable types in the backend. Run compiles/interprets in a dedicated, network-restricted worker; code receives no app credentials. Python checks annotations, JavaScript checks inferred types, HTML/CSS are validated, and SQL runs in an isolated in-memory SQLite database. Program input comes from stdin. Compiler diagnostics link to source lines. Choose Challenges for at least ten weekly coding problems across four difficulty levels. Run samples or Submit for private judging. Ask assistant opens an in-editor chat. Type and send a programming question to get an answer or challenge hint.',
   },
   {
     id: 'assessments',
@@ -306,6 +308,20 @@ export async function applicationContext(
   workspace,
   { query = '', previousReviewTaskId } = {},
 ) {
+  if (session.user.role_code === 'TEACHER') {
+    const [teaching, notes, syllabus, library, settings] = await Promise.all([
+      teachingContext(db, session.user.id),
+      notesContext(db, session.user.id, { query, noteId: workspace?.noteId }),
+      syllabusPage(db, session, workspace),
+      privateLibrary(db, session.profile.id),
+      getSettings(db, session.user.id),
+    ])
+    return {
+      readAt: new Date().toISOString(), currentPage: workspace?.page || 'home',
+      profile: session, ...teaching, notes, syllabus: { ...syllabus, privateLibrary: library },
+      settings: { selectedProvider: settings.provider, selectedModel: settings.model },
+    }
+  }
   const admin = adminUserAllowed(session.user)
   const [
     settings,
@@ -314,6 +330,7 @@ export async function applicationContext(
     administration,
     dailyPuzzle,
     tasks,
+    classTasks,
     homeworkReview,
     assessmentState,
     learned,
@@ -328,6 +345,7 @@ export async function applicationContext(
     admin ? adminPage(db, session.profile.id) : null,
     dailyPuzzleState(db, session.user.id),
     taskOverview(db, session.user.id),
+    classTaskSummaries(db, session.user.id),
     workspace?.page === 'tasks' ||
     (workspace?.page !== 'assessments' &&
       !/\b(assessment|coding|code studio|programming challenge)\b/i.test(query) &&
@@ -389,6 +407,7 @@ export async function applicationContext(
     dailyPuzzle,
     tasks,
     codingChallenges,
+    classTasks,
     assessments: assessmentState,
     exams: examItems.map(({title,subject,kind,status,result})=>({title,subject,kind,status,result})),
     learningHistory: learned,
@@ -432,6 +451,7 @@ export function trimApplicationContext(context) {
   if (!context) return false
   const lists = [
     context.tasks,
+    context.classTasks,
     context.notes,
     context.quizzes,
     ...Object.values(context.learningHistory || {}).filter((value) =>
@@ -441,7 +461,7 @@ export function trimApplicationContext(context) {
     context.assessments?.chapters,
     context.syllabus.resources,
     context.syllabus.privateLibrary,
-    ...context.settings.connections.map((connection) => connection.models),
+    ...(context.settings.connections || []).map((connection) => connection.models),
     ...Object.values(context.syllabus.administration || {}),
   ]
   const largest = lists
@@ -452,6 +472,7 @@ export function trimApplicationContext(context) {
     )[0]
   if (!largest) return false
   largest.items = largest.items.slice(0, Math.floor(largest.items.length / 2))
-  largest.omitted = largest.total - largest.items.length
+  if (largest.total == null) largest.hasMore = true
+  else largest.omitted = largest.total - largest.items.length
   return true
 }

@@ -8,6 +8,7 @@ import {
 } from './components/ui/styles.js'
 import AccountStep from './components/onboarding/AccountStep.jsx'
 import LearnerStep from './components/onboarding/LearnerStep.jsx'
+import TeacherStep from './components/teachers/TeacherStep.jsx'
 import PreferencesStep from './components/onboarding/PreferencesStep.jsx'
 import LearningWorkspace from './components/workspace/LearningWorkspace.jsx'
 
@@ -28,6 +29,13 @@ const defaultPreferences = {
   subjects: [],
 }
 const steps = ['Account details', 'Learner profile', 'Other preferences']
+const teacherRegistrationPath = '/register/teacher'
+const teacherSteps = ['Account details', 'Teaching profile', 'Other preferences']
+const teacherCopy = [
+  ['Create a teacher account', 'Enter your account details to get started.'],
+  ['Tell us what you teach', 'Choose your education board and teaching subject.'],
+  ['Set your preferences', 'Choose the settings you want to use in your workspace.'],
+]
 const copy = [
   [
     'A new chapter starts here.',
@@ -188,7 +196,11 @@ function Sidebar() {
 }
 
 export default function App() {
-  const [mode, setMode] = useState('login')
+  const [mode, setMode] = useState(() =>
+    window.location.pathname.replace(/\/$/, '') === teacherRegistrationPath
+      ? 'teacher'
+      : 'login',
+  )
   const [step, setStep] = useState(0)
   const [account, setAccount] = useState(emptyAccount)
   const [type, setType] = useState('SCHOOL')
@@ -208,7 +220,12 @@ export default function App() {
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
   const heading = useRef(null)
-  const details = profiles[type] || {}
+  const isTeacher = mode === 'teacher'
+  const registering = mode !== 'login'
+  const profileKey = isTeacher ? 'TEACHER' : type
+  const details = profiles[profileKey] || {}
+  const registrationSteps = isTeacher ? teacherSteps : steps
+  const registrationCopy = isTeacher ? teacherCopy : copy
 
   useEffect(() => {
     const controller = new AbortController()
@@ -241,7 +258,10 @@ export default function App() {
   function changeDetails(changes) {
     if (Object.hasOwn(changes, 'school_class_id'))
       changes = { ...changes, school_group_id: null }
-    setProfiles((prev) => ({ ...prev, [type]: { ...prev[type], ...changes } }))
+    setProfiles((prev) => ({
+      ...prev,
+      [profileKey]: { ...prev[profileKey], ...changes },
+    }))
   }
   function goBack(target) {
     setStep(target)
@@ -252,6 +272,7 @@ export default function App() {
   function validateStep() {
     if (
       step === 1 &&
+      !isTeacher &&
       type === 'SCHOOL' &&
       ['CLASS_11', 'CLASS_12'].includes(
         options.school_classes.find(
@@ -274,6 +295,7 @@ export default function App() {
     }
     if (
       step === 1 &&
+      !isTeacher &&
       (type === 'COLLEGE' || type === 'GRADUATE') &&
       !details.field_of_study_id
     ) {
@@ -291,7 +313,7 @@ export default function App() {
     if (busy) return
     setError('')
     setErrors({})
-    if (mode === 'register') {
+    if (registering) {
       if (!validateStep()) return
       if (step < 2) {
         setStep(step + 1)
@@ -301,25 +323,32 @@ export default function App() {
     }
     setBusy(true)
     try {
-      if (mode === 'register') {
+      if (registering) {
         const { confirm_password: _confirm, ...accountData } = account
-        await api('/auth/register', {
+        const { subjects: _subjects, ...teacherPreferences } = preferences
+        await api(isTeacher ? '/auth/register/teacher' : '/auth/register', {
           method: 'POST',
           body: {
             account: { ...accountData, email: account.email.trim() },
-            profile: { learner_type_code: type, details },
-            preferences,
+            profile: isTeacher
+              ? { details }
+              : { learner_type_code: type, details },
+            preferences: isTeacher ? teacherPreferences : preferences,
           },
         })
       } else await api('/auth/login', { method: 'POST', body: login })
       setSession(await api('/auth/me'))
+      if (isTeacher) {
+        window.history.replaceState(null, '', '/')
+        switchMode('login')
+      }
       setAccount(emptyAccount)
       setLogin({ identifier: '', password: '', remember: false })
     } catch (error) {
       setError(error.message)
       setErrors(error.fields || {})
       const first = Object.keys(error.fields || {})[0] || ''
-      if (mode === 'register') {
+      if (registering) {
         if (first.startsWith('account.')) setStep(0)
         else if (first.startsWith('profile.')) setStep(1)
         else if (first.startsWith('preferences.')) setStep(2)
@@ -337,6 +366,7 @@ export default function App() {
     try {
       await api('/auth/logout', { method: 'POST', body: {} })
       setSession(null)
+      if (isTeacher) window.history.replaceState(null, '', '/')
       switchMode('login')
       setStep(0)
       setProfiles({})
@@ -350,6 +380,7 @@ export default function App() {
   if (!checkingSession && session) {
     return (
       <LearningWorkspace
+        key={session.user.id}
         user={session.user}
         session={session}
         onSessionUpdate={setSession}
@@ -385,35 +416,54 @@ export default function App() {
                 className="mb-7 grid grid-cols-2 rounded-xl border border-slate-200/70 bg-slate-100/90 p-1"
                 aria-label="Account access"
               >
-                <button
-                  type="button"
-                  aria-current={mode === 'login' ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                    mode === 'login'
-                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                  onClick={() => switchMode('login')}
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  aria-current={mode === 'register' ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                    mode === 'register'
-                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                  onClick={() => switchMode('register')}
-                >
-                  Create account
-                </button>
+                {isTeacher ? (
+                  <>
+                    <a
+                      href="/"
+                      className="rounded-lg px-3 py-2 text-center text-xs font-semibold text-slate-500 hover:text-slate-800 sm:text-sm"
+                    >
+                      Sign in
+                    </a>
+                    <span
+                      aria-current="page"
+                      className="rounded-lg bg-white px-3 py-2 text-center text-xs font-semibold text-slate-900 shadow-xs ring-1 ring-slate-900/5 sm:text-sm"
+                    >
+                      Teacher registration
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      aria-current={mode === 'login' ? 'page' : undefined}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                        mode === 'login'
+                          ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                      onClick={() => switchMode('login')}
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="button"
+                      aria-current={mode === 'register' ? 'page' : undefined}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                        mode === 'register'
+                          ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/5'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                      onClick={() => switchMode('register')}
+                    >
+                      Create account
+                    </button>
+                  </>
+                )}
               </div>
-              {mode === 'register' && (
+              {registering && (
                 <nav className="mb-7" aria-label="Registration progress">
                   <ol className="m-0 flex list-none items-center justify-between gap-2 p-0">
-                    {steps.map((label, index) => {
+                    {registrationSteps.map((label, index) => {
                       const isCurrent = index === step
                       const isComplete = index < step
                       return (
@@ -454,7 +504,7 @@ export default function App() {
                               {label}
                             </span>
                           </button>
-                          {index < steps.length - 1 && (
+                          {index < registrationSteps.length - 1 && (
                             <span
                               aria-hidden="true"
                               className={`mx-2 h-0.5 flex-1 rounded-full transition-colors sm:mx-3 ${
@@ -470,8 +520,8 @@ export default function App() {
               )}
               <div className="mb-6">
                 <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-brand uppercase">
-                  {mode === 'register'
-                    ? `STEP ${step + 1} OF 3 · ${steps[step].toUpperCase()}`
+                  {registering
+                    ? `STEP ${step + 1} OF 3 · ${registrationSteps[step].toUpperCase()}`
                     : 'WELCOME BACK'}
                 </span>
                 <h2
@@ -479,13 +529,13 @@ export default function App() {
                   tabIndex={-1}
                   className="font-display mt-2.5 mb-1.5 text-[clamp(1.4rem,2vw,1.8rem)] leading-tight font-semibold tracking-tight text-slate-900 focus:outline-none"
                 >
-                  {mode === 'register'
-                    ? copy[step][0]
+                  {registering
+                    ? registrationCopy[step][0]
                     : 'Your next chapter awaits.'}
                 </h2>
                 <p className="m-0 text-sm leading-relaxed text-slate-500">
-                  {mode === 'register'
-                    ? copy[step][1]
+                  {registering
+                    ? registrationCopy[step][1]
                     : 'Pick up where you left off. Sign in to your learning space.'}
                 </p>
               </div>
@@ -497,7 +547,7 @@ export default function App() {
                   {error}
                 </div>
               )}
-              {mode === 'register' && optionsError && (
+              {registering && optionsError && (
                 <div
                   className="mb-5 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-sm leading-relaxed text-rose-700"
                   role="alert"
@@ -518,7 +568,7 @@ export default function App() {
                   className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
                   disabled={busy}
                 >
-                  {mode === 'register' ? (
+                  {registering ? (
                     step === 0 ? (
                       <AccountStep
                         account={account}
@@ -527,20 +577,30 @@ export default function App() {
                       />
                     ) : options ? (
                       step === 1 ? (
-                        <LearnerStep
-                          options={options}
-                          type={type}
-                          setType={setType}
-                          details={details}
-                          change={changeDetails}
-                          errors={errors}
-                        />
+                        isTeacher ? (
+                          <TeacherStep
+                            options={options}
+                            details={details}
+                            change={changeDetails}
+                            errors={errors}
+                          />
+                        ) : (
+                          <LearnerStep
+                            options={options}
+                            type={type}
+                            setType={setType}
+                            details={details}
+                            change={changeDetails}
+                            errors={errors}
+                          />
+                        )
                       ) : (
                         <PreferencesStep
                           options={options}
                           preferences={preferences}
                           setPreferences={setPreferences}
                           errors={errors}
+                          showSubjectInterests={!isTeacher}
                         />
                       )
                     ) : (
@@ -597,7 +657,7 @@ export default function App() {
                   )}
                 </fieldset>
                 <div className="mt-7 flex gap-3">
-                  {mode === 'register' && step > 0 && (
+                  {registering && step > 0 && (
                     <button
                       type="button"
                       className={secondaryButtonClass}
@@ -611,13 +671,13 @@ export default function App() {
                     className={primaryButtonClass}
                     type="submit"
                     disabled={
-                      busy || (mode === 'register' && step > 0 && !options)
+                      busy || (registering && step > 0 && !options)
                     }
                   >
                     {busy ? (
                       <>
                         <span className="inline-block size-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                        {mode === 'register'
+                        {registering
                           ? 'Creating your account...'
                           : 'Signing in...'}
                       </>
@@ -630,7 +690,7 @@ export default function App() {
                     )}
                   </button>
                 </div>
-                {mode === 'register' && (
+                {registering && (
                   <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
                     <span className="text-emerald-600">
                       <Icon name="shield" size={15} />
@@ -643,6 +703,13 @@ export default function App() {
                   </div>
                 )}
               </form>
+              {!isTeacher && (
+                <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+                  <a className={textButtonClass} href={teacherRegistrationPath}>
+                    Register as a teacher
+                  </a>
+                </div>
+              )}
             </div>
           )}
         </div>

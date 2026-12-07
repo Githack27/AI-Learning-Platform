@@ -4,9 +4,12 @@ import ChatAssistant from '../chat/ChatAssistant.jsx'
 import ChatHistoryDropdown from '../chat/ChatHistoryDropdown.jsx'
 import { useChatState } from '../chat/useChatState.js'
 import HomePage from '../pages/home/HomePage.jsx'
-const ExamsPage = lazy(() => import('../pages/exams/ExamsPage.jsx'))
-import { HOME_PAGE, WORKSPACE_PAGES } from '../pages/navItems.js'
-import { lazy, Suspense, useCallback, useState } from 'react'
+import {
+  HOME_PAGE,
+  TEACHER_WORKSPACE_PAGES,
+  WORKSPACE_PAGES,
+} from '../pages/navItems.js'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import SyllabusPage from '../pages/syllabus/SyllabusPage.jsx'
 import TasksPage from '../pages/tasks/TasksPage.jsx'
 import AssessmentsPage from '../pages/assessments/AssessmentsPage.jsx'
@@ -16,10 +19,23 @@ import ProfilePage from '../pages/profile/ProfilePage.jsx'
 import DailyPuzzlePage from '../pages/puzzle/DailyPuzzlePage.jsx'
 import { useAssistantSettings } from '../chat/useAssistantSettings.js'
 import HomeworkNotifications from '../pages/tasks/HomeworkNotifications.jsx'
+import ClassUpdatesPage from '../pages/teaching/ClassUpdatesPage.jsx'
+import TeachingHome from '../teachers/TeachingHome.jsx'
+import TeacherTasksPage from '../teachers/tasks/TeacherTasksPage.jsx'
+import TeachingPage from '../teachers/TeachingPage.jsx'
 
+const ExamsPage = lazy(() => import('../pages/exams/ExamsPage.jsx'))
 const QuizPage = lazy(() => import('../pages/quiz/QuizPage.jsx'))
 const ChallengeStudio = lazy(() => import('../pages/code/ChallengeStudio.jsx'))
 const CodingProgress = lazy(() => import('../pages/code/CodingProgress.jsx'))
+const teachingPages = new Set([
+  'tasks',
+  'exams',
+  'assessments',
+  'meetings',
+  'announcements',
+  'time-table',
+])
 
 /**
  * Authenticated single-layout workspace combining the Personal Assistant chat,
@@ -33,6 +49,24 @@ export default function LearningWorkspace({
   busy,
   error,
 }) {
+  const isTeacher = user.role_code === 'TEACHER'
+  const pages = isTeacher ? TEACHER_WORKSPACE_PAGES : WORKSPACE_PAGES
+  const teachingDetails = isTeacher ? session?.profile?.details : null
+  const [teachingEntries, setTeachingEntries] = useState([])
+  const nextEntryId = useRef(1)
+  const saveTeachingEntry = (entry) => {
+    if (entry.id) {
+      setTeachingEntries((entries) =>
+        entries.map((item) => (item.id === entry.id ? entry : item)),
+      )
+    } else {
+      const id = nextEntryId.current++
+      setTeachingEntries((entries) => [...entries, { ...entry, id }])
+    }
+  }
+  const removeTeachingEntry = (id) => {
+    setTeachingEntries((entries) => entries.filter((item) => item.id !== id))
+  }
   const configuration = useAssistantSettings()
   const [initialProblemId, setInitialProblemId] = useState('')
   const [page, setPage] = useState('home')
@@ -56,15 +90,19 @@ export default function LearningWorkspace({
     (context) => setSyllabusContext(context),
     [],
   )
+  const isTeachingPage = isTeacher && teachingPages.has(page)
+  const isClassUpdatesPage = page === 'meetings' || page === 'announcements'
+  const sharedChatPage = (isTeachingPage && page !== 'tasks') || isClassUpdatesPage ? 'home' : page
   const chat = useChatState(configuration, {
-    page,
-    ...(page === 'syllabus' ? syllabusContext : {}),
-    ...(page === 'tasks' ? taskContext : {}),
-    ...(page === 'assessments' ? assessmentContext : {}),
-    ...(page === 'notes' ? noteContext : {}),
+    page: sharedChatPage,
+    ...(sharedChatPage === 'syllabus' ? syllabusContext : {}),
+    ...(sharedChatPage === 'tasks' ? taskContext : {}),
+    ...(sharedChatPage === 'assessments' ? assessmentContext : {}),
+    ...(sharedChatPage === 'notes' ? noteContext : {}),
   })
   const [revealRight, setRevealRight] = useState(0)
   const navigate = (next, problemId = '') => {
+    if (next !== 'settings' && !pages.some(({ id }) => id === next)) return
     setInitialProblemId(typeof problemId === 'string' ? problemId : '')
     if (next !== page) {
       setSyllabusContext(null)
@@ -78,7 +116,7 @@ export default function LearningWorkspace({
   const title =
     page === 'settings'
       ? 'Assistant settings'
-      : WORKSPACE_PAGES.find((item) => item.id === page)?.label ||
+      : pages.find((item) => item.id === page)?.label ||
         HOME_PAGE.label
 
   const leftHeader = (
@@ -100,7 +138,7 @@ export default function LearningWorkspace({
         aria-hidden="true"
       />
       <PagesDropdown
-        pages={WORKSPACE_PAGES}
+        pages={pages}
         activePageId={page}
         onSelectPage={navigate}
       />
@@ -109,7 +147,9 @@ export default function LearningWorkspace({
 
   return (
     <>
-      <HomeworkNotifications onOpenTasks={() => navigate('tasks')} />
+      {!isTeacher && (
+        <HomeworkNotifications onOpenTasks={() => navigate('tasks')} />
+      )}
       <WorkspaceLayout
         onSignOut={onSignOut}
         busy={busy}
@@ -198,10 +238,27 @@ export default function LearningWorkspace({
             ) : (
               <AssistantSettings configuration={configuration} />
             )
+          ) : isTeacher && page === 'tasks' ? (
+            <TeacherTasksPage institute={teachingDetails?.institution} onProfile={() => navigate('profile')}
+              onAsk={() => { chat.setDraft('Create a task about '); chat.focusInput() }} />
+          ) : isTeachingPage ? (
+            <TeachingPage
+              key={page}
+              page={page}
+              subject={teachingDetails?.subject}
+              entries={teachingEntries.filter((entry) => entry.kind === page)}
+              onSave={saveTeachingEntry}
+              onRemove={removeTeachingEntry}
+            />
           ) : page === 'syllabus' ? (
-            <SyllabusPage onContextChange={reportSyllabusContext} />
+            <SyllabusPage
+              onContextChange={reportSyllabusContext}
+              teachingDetails={teachingDetails}
+            />
           ) : page === 'tasks' ? (
             <TasksPage
+              institute={session?.profile?.details?.institution}
+              onProfile={['SCHOOL', 'COLLEGE'].includes(session?.profile?.learner_type_code) ? () => navigate('profile') : undefined}
               onContextChange={reportTaskContext}
               onDiscuss={(task) => {
                 chat.setDraft(
@@ -272,6 +329,15 @@ export default function LearningWorkspace({
             />
           ) : page === 'daily-puzzle' ? (
             <DailyPuzzlePage />
+          ) : isClassUpdatesPage ? (
+            <ClassUpdatesPage key={page} page={page} />
+          ) : isTeacher ? (
+            <TeachingHome
+              user={user}
+              details={teachingDetails}
+              entries={teachingEntries}
+              onNavigate={navigate}
+            />
           ) : (
             <HomePage user={user} onNavigate={navigate} />
           )

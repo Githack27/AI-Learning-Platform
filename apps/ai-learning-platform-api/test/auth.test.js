@@ -93,6 +93,7 @@ function payload(type = 'INDEPENDENT') {
 async function register(data = payload()) {
   const response = await post('register', data)
   assert.equal(response.statusCode, 201, response.body)
+  assert.equal(response.json().user.role_code, 'STUDENT')
   ids.push(response.json().user.id)
   return response
 }
@@ -127,6 +128,68 @@ after(async () => {
       .where(inArray(t.institutions.name, institutionNames))
   await app.close()
   await client.end()
+})
+
+test('teacher registration validates teaching details and uses the common sign-in', async () => {
+  const data = payload()
+  delete data.preferences.subjects
+  const board = options.education_boards[0]
+  const subject = options.subjects[0]
+  data.profile = { details: { education_board_id: board.id } }
+  const missing = await post('register/teacher', data)
+  assert.equal(missing.statusCode, 400)
+  assert.ok(missing.json().fields['profile.details.subject_id'])
+
+  data.profile.details = { subject_id: subject.id }
+  const missingBoard = await post('register/teacher', data)
+  assert.equal(missingBoard.statusCode, 400)
+  assert.ok(missingBoard.json().fields['profile.details.education_board_id'])
+
+  data.profile.details.education_board_id = 32767
+  const unavailableBoard = await post('register/teacher', data)
+  assert.equal(unavailableBoard.statusCode, 400)
+  assert.ok(unavailableBoard.json().fields['profile.details.education_board_id'])
+
+  data.profile.details.education_board_id = board.id
+  data.profile.details.institution_name = '  Example School  '
+  const registration = await post('register/teacher', data)
+  assert.equal(registration.statusCode, 201, registration.body)
+  const user = registration.json().user
+  ids.push(user.id)
+  assert.equal(user.role_code, 'TEACHER')
+  assert.equal((await me(cookies(registration))).statusCode, 200)
+
+  const login = await post('login', { identifier: data.account.username, password })
+  assert.equal(login.statusCode, 200, login.body)
+  const cookie = cookies(login)
+  const response = await me(cookie)
+  assert.equal(response.statusCode, 200, response.body)
+  const session = response.json()
+  assert.equal(session.user.role_code, 'TEACHER')
+  assert.equal(session.profile.learner_type_code, null)
+  assert.deepEqual(session.profile.details, {
+    board: board.name,
+    board_code: board.code,
+    subject: subject.name,
+    institution: 'Example School',
+  })
+  assert.deepEqual(session.subjects, [])
+  assert.deepEqual(session.goals, [
+    { id: options.learning_goals[0].id, name: options.learning_goals[0].name },
+  ])
+  assert.equal((await app.inject({ url: '/api/syllabus/context', headers: { cookie } })).statusCode, 200)
+  assert.equal((await app.inject({ url: '/api/assistant/conversations', headers: { cookie } })).statusCode, 200)
+
+  const withoutInstitute = await post('register/teacher', {
+    account: payload().account,
+    profile: { details: { education_board_id: board.id, subject_id: subject.id } },
+    preferences: { timezone: 'Asia/Kolkata' },
+  })
+  assert.equal(withoutInstitute.statusCode, 201, withoutInstitute.body)
+  ids.push(withoutInstitute.json().user.id)
+  const optionalDetails = await me(cookies(withoutInstitute))
+  assert.equal(optionalDetails.statusCode, 200, optionalDetails.body)
+  assert.equal(optionalDetails.json().profile.details.institution, null)
 })
 
 test('catalog is seeded idempotently and courses are filtered by every degree level', async () => {

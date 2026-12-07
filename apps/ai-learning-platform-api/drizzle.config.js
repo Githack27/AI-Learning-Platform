@@ -8,6 +8,7 @@ export default defineConfig({
     './src/db/assistant-schema.js',
     './src/db/puzzle-schema.js',
     './src/db/homework-schema.js',
+    './src/teachers/tasks/schema.js',
     './src/db/assessment-schema.js',
     './src/db/memory-schema.js',
     './src/db/notes-schema.js',

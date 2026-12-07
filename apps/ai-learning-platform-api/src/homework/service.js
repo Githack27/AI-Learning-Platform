@@ -21,6 +21,7 @@ import {
   buildReview,
 } from './format.js'
 import { gradeQuestions } from './grading.js'
+import { teacherTaskDeckRows } from '../teachers/tasks/service.js'
 
 export const summaryColumns = {
   id: homework.id,
@@ -51,59 +52,51 @@ export async function taskOverview(
   db,
   userId,
   page = 1,
-  { status = 'all', subject = 'all' } = {},
+  { status = 'all', subject = 'all', includeClassTasks = false } = {},
 ) {
-  const [stats] = await db.execute(sql`SELECT count(*)::int AS total,
-    count(*) FILTER (WHERE status='ready')::int AS ready,
-    count(*) FILTER (WHERE status='draft')::int AS draft,
-    count(*) FILTER (WHERE status='grading')::int AS grading,
-    count(*) FILTER (WHERE status='submitted')::int AS completed,
-    count(*) FILTER (WHERE status<>'submitted')::int AS pending,
-    count(*) FILTER (WHERE status<>'submitted' AND due_at<now())::int AS overdue,
-    round(avg(score) FILTER (WHERE status='submitted'))::int AS average_score
-    FROM homework WHERE user_id=${userId}`)
-  const filter = and(
-    eq(homework.user_id, userId),
-    status === 'all'
-      ? undefined
-      : status === 'overdue'
-        ? sql`${homework.status}<>'submitted' AND ${homework.due_at}<now()`
-        : eq(homework.status, status),
-    subject === 'all'
-      ? undefined
-      : sql`${homework.content}->>'subject'=${subject}`,
-  )
-  const [filtered] = await db
-    .select({ total: sql`count(*)::int` })
-    .from(homework)
-    .where(filter)
-  const items = await db
-    .select(summaryColumns)
-    .from(homework)
-    .where(filter)
-    .orderBy(desc(homework.created_at), homework.id)
-    .limit(50)
-    .offset((page - 1) * 50)
-  const performanceBySubject = await db.execute(
-    sql`SELECT content->>'subject' AS subject,count(*)::int AS assigned,count(*) FILTER(WHERE status='submitted')::int AS completed,round(avg(score) FILTER(WHERE status='submitted'))::int AS average_score FROM homework WHERE user_id=${userId} GROUP BY content->>'subject' ORDER BY content->>'subject' LIMIT 100`,
-  )
-  const pendingItems = await db
-    .select(summaryColumns)
-    .from(homework)
-    .where(
-      and(eq(homework.user_id, userId), sql`${homework.status}<>'submitted'`),
-    )
-    .orderBy(homework.due_at)
-    .limit(50)
+  const pageSize = 50
+  const teacherRows = includeClassTasks ? sql`UNION ALL ${teacherTaskDeckRows(userId)}` : sql.empty()
+  const hasStatus = status === 'all' ? sql`TRUE`
+    : status === 'overdue' ? sql`"isPastDue"`
+    : status === 'ready' ? sql`status='ready' AND NOT "isPastDue"` : sql`status=${status}`
+  const hasSubject = subject === 'all' ? sql`TRUE` : sql`subject=${subject}`
+  const averageScore = sql`round(avg(100.0 * score / "maxMarks") FILTER (WHERE status='submitted'))::int`
+  // Count, filter and paginate a single snapshot, including assignments without a due date or mark.
+  const [overview] = await db.execute(sql`WITH task_rows AS (
+    SELECT id, 'tutor' AS source, content->>'title' AS title, content->>'subject' AS subject,
+      content->>'chapter' AS chapter, content->>'assignedContext' AS "assignedContext",
+      (content->>'estimatedMinutes')::int AS "estimatedMinutes", response->>'confidence' AS confidence,
+      status, score, 100 AS "maxMarks", feedback, version, created_at AS "assignedAt", due_at AS "dueAt",
+      submitted_at AS "submittedAt", NULL::text AS teacher, NULL::timestamptz AS "reviewedAt"
+    FROM homework WHERE user_id=${userId}
+    ${teacherRows}
+  ), tasks AS (
+    SELECT *, (status<>'submitted' AND "dueAt" IS NOT NULL AND "dueAt"<=now()) AS "isPastDue"
+    FROM task_rows
+  ), filtered AS (
+    SELECT * FROM tasks WHERE ${hasStatus} AND ${hasSubject}
+  ), page_rows AS (
+    SELECT * FROM filtered ORDER BY "assignedAt" DESC,id,source LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}
+  ), pending AS (
+    SELECT * FROM tasks WHERE status<>'submitted' ORDER BY "dueAt",id,source LIMIT ${pageSize}
+  ), subjects AS (
+    SELECT subject,count(*)::int AS assigned,count(*) FILTER (WHERE status='submitted')::int AS completed,
+      ${averageScore} AS average_score FROM tasks GROUP BY subject
+  ), stats AS (
+    SELECT count(*)::int AS total, count(*) FILTER (WHERE status='ready' AND NOT "isPastDue")::int AS ready,
+      count(*) FILTER (WHERE status='draft')::int AS draft, count(*) FILTER (WHERE status='grading')::int AS grading,
+      count(*) FILTER (WHERE status='submitted')::int AS completed, count(*) FILTER (WHERE status<>'submitted')::int AS pending,
+      count(*) FILTER (WHERE "isPastDue")::int AS overdue, ${averageScore} AS average_score
+    FROM tasks
+  ) SELECT (SELECT to_jsonb(stats) FROM stats) AS stats, (SELECT count(*)::int FROM filtered) AS total,
+    (SELECT coalesce(jsonb_agg(page_rows ORDER BY "assignedAt" DESC,id,source),'[]') FROM page_rows) AS items,
+    (SELECT coalesce(jsonb_agg(pending ORDER BY "dueAt",id,source),'[]') FROM pending) AS "pendingItems",
+    (SELECT coalesce(jsonb_agg(subjects ORDER BY subject),'[]') FROM subjects) AS "performanceBySubject"`)
   return {
-    stats,
-    pendingItems: pendingItems.map(safeSummary),
-    performanceBySubject,
-    items: items.map(safeSummary),
+    ...overview,
     page,
-    hasMore: filtered.total > page * 50,
-    total: filtered.total,
-    omitted: Math.max(0, filtered.total - items.length),
+    hasMore: overview.total > page * pageSize,
+    omitted: Math.max(0, overview.total - overview.items.length),
   }
 }
 export async function createAssignment(tx, userId, turnId, input) {

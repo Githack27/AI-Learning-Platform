@@ -42,6 +42,7 @@ export async function processHomeworkJob(
     let decision = { assign: false },
       result
     if (
+      user.role_code === 'STUDENT' &&
       overview.stats.pending < 3 &&
       !overview.items.some(
         (t) => new Date(t.assignedAt) > new Date(Date.now() - 12 * 3600000),

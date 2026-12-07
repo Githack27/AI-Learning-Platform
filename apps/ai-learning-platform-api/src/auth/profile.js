@@ -1,3 +1,4 @@
+import { teachingDetails } from '../teachers/profile.js'
 import { eq, sql } from 'drizzle-orm'
 import * as t from '../db/schema.js'
 import { fail } from '../http/validation.js'
@@ -5,6 +6,7 @@ import { fail } from '../http/validation.js'
 // One allowlist for the session response and the assistant's account reader.
 export const publicUser = {
   id: t.users.id,
+  role_code: t.users.role_code,
   first_name: t.users.first_name,
   last_name: t.users.last_name,
   username: t.users.username,
@@ -156,6 +158,7 @@ async function learnerDetails(db, profile) {
 }
 
 export async function readProfile(db, user) {
+  const isTeacher = user.role_code === 'TEACHER'
   const [profile] = await db
     .select({
       id: t.learnerProfiles.id,
@@ -165,13 +168,19 @@ export async function readProfile(db, user) {
       onboarding_completed: t.learnerProfiles.onboarding_completed,
     })
     .from(t.learnerProfiles)
-    .innerJoin(
+    .leftJoin(
       t.learnerTypes,
       eq(t.learnerTypes.id, t.learnerProfiles.learner_type_id),
     )
     .where(eq(t.learnerProfiles.user_id, user.id))
     .limit(1)
-  if (!profile) fail('Your learner profile could not be found.', 409)
+  if (!profile || (!isTeacher && !profile.learner_type_code))
+    fail(
+      isTeacher
+        ? 'Your teaching profile could not be found.'
+        : 'Your learner profile could not be found.',
+      409,
+    )
   const [preferences, goals, subjects, details] = await Promise.all([
     db
       .select({
@@ -197,18 +206,20 @@ export async function readProfile(db, user) {
       .where(eq(t.learnerGoals.learner_profile_id, profile.id))
       .orderBy(t.learningGoals.id)
       .limit(100),
-    db
-      .select({
-        id: t.subjects.id,
-        name: t.subjects.name,
-        interest_level: t.learnerSubjects.interest_level,
-      })
-      .from(t.learnerSubjects)
-      .innerJoin(t.subjects, eq(t.subjects.id, t.learnerSubjects.subject_id))
-      .where(eq(t.learnerSubjects.learner_profile_id, profile.id))
-      .orderBy(t.subjects.id)
-      .limit(100),
-    learnerDetails(db, profile),
+    isTeacher
+      ? []
+      : db
+          .select({
+            id: t.subjects.id,
+            name: t.subjects.name,
+            interest_level: t.learnerSubjects.interest_level,
+          })
+          .from(t.learnerSubjects)
+          .innerJoin(t.subjects, eq(t.subjects.id, t.learnerSubjects.subject_id))
+          .where(eq(t.learnerSubjects.learner_profile_id, profile.id))
+          .orderBy(t.subjects.id)
+          .limit(100),
+    isTeacher ? teachingDetails(db, profile.id) : learnerDetails(db, profile),
   ])
   return {
     user: Object.fromEntries(

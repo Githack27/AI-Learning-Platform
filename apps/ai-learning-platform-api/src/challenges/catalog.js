@@ -1,6 +1,21 @@
 import { randomInt } from 'node:crypto'
 
 export const levels = ['Easy', 'Medium', 'Hard', 'Professional']
+export const familyLabels = {
+  above: 'Threshold Counting',
+  divisible: 'Modular Filtering',
+  firstCrossing: 'Prefix Search',
+  streak: 'Consecutive Runs',
+  gap: 'Pair Differences',
+  window: 'Sliding Window',
+  equalRemainder: 'Modular Hashing',
+  target: 'Subarray Sums',
+  distinct: 'Distinct Windows',
+  inversions: 'Order Inversions',
+  blocks: 'Disjoint Segments DP',
+  ranked: 'Ranked Segment Sums',
+  separated: 'Non-Adjacent DP',
+}
 const weeklyCounts = [3, 3, 2, 2]
 export const weeklySize = weeklyCounts.reduce(
   (total, count) => total + count,

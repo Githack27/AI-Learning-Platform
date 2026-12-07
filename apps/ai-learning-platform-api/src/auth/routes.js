@@ -1,4 +1,7 @@
+import { teacherRegistrationSchema, validateTeacherReferences, saveTeacherDetails } from '../teachers/registration.js'
+import { requireLookup } from '../lookups/require-lookup.js'
 import { and, eq, gt, lt, or, sql } from 'drizzle-orm'
+import { resolveInstitute } from './institutes.js'
 import * as t from '../db/schema.js'
 import { publicUser, readProfile } from './profile.js'
 import {
@@ -24,20 +27,10 @@ const detailTables = {
   INDEPENDENT: t.independentDetails,
 }
 
-async function requireLookup(db, table, id, field) {
-  if (id == null) return
-  const conditions = [eq(table.id, id)]
-  if (table.is_active) conditions.push(eq(table.is_active, true))
-  const [row] = await db
-    .select()
-    .from(table)
-    .where(and(...conditions))
-    .limit(1)
-  if (!row) fail('Choose an available option.', 400, field)
-  return row
-}
-async function validateReferences(db, data) {
-  const { details: d, learner_type_code: type } = data.profile
+async function validateLearnerReferences(
+  db,
+  { details: d, learner_type_code: type },
+) {
   const p = 'profile.details.'
   if (type === 'SCHOOL') {
     await requireLookup(
@@ -131,7 +124,8 @@ async function validateReferences(db, data) {
         )
     }
   }
-  const pref = data.preferences
+}
+async function validatePreferences(db, pref) {
   await requireLookup(
     db,
     t.languages,
@@ -140,13 +134,41 @@ async function validateReferences(db, data) {
   )
   for (const id of pref.goal_ids)
     await requireLookup(db, t.learningGoals, id, 'preferences.goal_ids')
-  for (const subject of pref.subjects)
+  for (const subject of pref.subjects ?? [])
     await requireLookup(
       db,
       t.subjects,
       subject.subject_id,
       'preferences.subjects',
     )
+}
+async function learnerType(db, code) {
+  const [type] = await db
+    .select()
+    .from(t.learnerTypes)
+    .where(and(eq(t.learnerTypes.code, code), eq(t.learnerTypes.is_active, true)))
+    .limit(1)
+  if (!type)
+    fail(
+      'Choose an available learner category.',
+      400,
+      'profile.learner_type_code',
+    )
+  return type
+}
+async function saveLearnerDetails(
+  tx,
+  profileId,
+  type,
+  { institution_name, ...details },
+) {
+  if (institution_name && !details.institution_id) {
+    const institutionType = type === 'SCHOOL' ? 'SCHOOL' : 'COLLEGE'
+    details.institution_id = await resolveInstitute(tx, institutionType, institution_name)
+  }
+  await tx
+    .insert(detailTables[type])
+    .values({ ...details, learner_profile_id: profileId })
 }
 async function createSession(db, userId, days) {
   const token = newToken()
@@ -198,33 +220,26 @@ export function registerAuthRoutes(
   const limited = {
     config: { rateLimit: { max: authLimit, timeWindow: '1 minute' } },
   }
-  app.post('/api/auth/register', limited, async (request, reply) => {
-    const data = parse(registrationSchema, request.body)
+  const register = (schema, role) => async (request, reply) => {
+    const data = parse(schema, request.body)
+    const isTeacher = role === 'TEACHER'
     // Hash outside the transaction so hashing never occupies a database connection.
     const password_hash = await hashPassword(data.account.password)
     const result = await db.transaction(async (tx) => {
-      await validateReferences(tx, data)
-      const [type] = await tx
-        .select()
-        .from(t.learnerTypes)
-        .where(
-          and(
-            eq(t.learnerTypes.code, data.profile.learner_type_code),
-            eq(t.learnerTypes.is_active, true),
-          ),
-        )
-        .limit(1)
-      if (!type)
-        fail(
-          'Choose an available learner category.',
-          400,
-          'profile.learner_type_code',
-        )
+      const { details } = data.profile
+      let type = null
+      if (isTeacher) await validateTeacherReferences(tx, details)
+      else {
+        await validateLearnerReferences(tx, data.profile)
+        type = await learnerType(tx, data.profile.learner_type_code)
+      }
+      await validatePreferences(tx, data.preferences)
       const { password: _password, ...account } = data.account
       const [user] = await tx
         .insert(t.users)
         .values({
           ...account,
+          role_code: role,
           last_name: account.last_name || null,
           phone_number: account.phone_number
             ? `+91${account.phone_number.replace(/^\+91/, '')}`
@@ -236,42 +251,17 @@ export function registerAuthRoutes(
         .insert(t.learnerProfiles)
         .values({
           user_id: user.id,
-          learner_type_id: type.id,
+          learner_type_id: type?.id ?? null,
           profile_completed: true,
           onboarding_completed: true,
         })
         .returning()
-      const { institution_name, ...details } = data.profile.details
-      if (institution_name && !details.institution_id) {
-        const institutionType = type.code === 'SCHOOL' ? 'SCHOOL' : 'COLLEGE'
-        const [existing] = await tx
-          .select({ id: t.institutions.id })
-          .from(t.institutions)
-          .where(
-            and(
-              sql`lower(${t.institutions.name}) = lower(${institution_name})`,
-              eq(t.institutions.institution_type, institutionType),
-              eq(t.institutions.country_code, 'IN'),
-            ),
-          )
-          .limit(1)
-        const institution =
-          existing ||
-          (
-            await tx
-              .insert(t.institutions)
-              .values({
-                name: institution_name,
-                institution_type: institutionType,
-              })
-              .returning({ id: t.institutions.id })
-          )[0]
-        details.institution_id = institution.id
+      if (isTeacher) {
+        await saveTeacherDetails(tx, profile.id, details)
+      } else {
+        await saveLearnerDetails(tx, profile.id, type.code, details)
       }
-      await tx
-        .insert(detailTables[type.code])
-        .values({ ...details, learner_profile_id: profile.id })
-      const { goal_ids, subjects, ...preferences } = data.preferences
+      const { goal_ids, subjects = [], ...preferences } = data.preferences
       await tx
         .insert(t.userPreferences)
         .values({ ...preferences, learner_profile_id: profile.id })
@@ -294,7 +284,13 @@ export function registerAuthRoutes(
     })
     sendSession(reply, result.session, production)
     return reply.code(201).send({ user: result.user })
-  })
+  }
+  app.post('/api/auth/register', limited, register(registrationSchema, 'STUDENT'))
+  app.post(
+    '/api/auth/register/teacher',
+    limited,
+    register(teacherRegistrationSchema, 'TEACHER'),
+  )
   app.post('/api/auth/login', limited, async (request, reply) => {
     const data = parse(loginSchema, request.body)
     const identifier = data.identifier.toLowerCase()

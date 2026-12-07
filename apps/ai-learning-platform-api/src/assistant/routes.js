@@ -1,3 +1,5 @@
+import { teacherInstructions, readTeacherReply } from '../teachers/assistant.js'
+import { saveTask } from '../teachers/tasks/service.js'
 import { ensureNoActiveQuiz } from '../quiz/service.js'
 import { recallContext, searchConversations } from './recall.js'
 import { enqueueConversationMemory } from './memory-worker.js'
@@ -135,7 +137,7 @@ export function contextMessages(credentials, history, message, context) {
   ].join('\n\n')
   return {
     messages: [
-      { role: 'system', content: instructions + ' Coding tasks in Code Studio are weekly coding challenges. When asked for a coding task, use APPLICATION_STATE.codingChallenges to offer an active title and difficulty, and direct the learner to Coding Progress or the Challenges selector. If there is no active set, explain that the scheduler is preparing it. Never claim you created a challenge in chat. For help solving an active challenge, offer only an indirect thinking question or direct the learner to Ask assistant in Code Studio. Never provide its solution, algorithm, code, or private tests.' },
+      { role: 'system', content: context.application?.profile?.user?.role_code === 'TEACHER' ? teacherInstructions : instructions + ' APPLICATION_STATE.classTasks lists teacher-published assignments for this student and any returned scores and feedback. The student opens the assignment card on the Tasks page to submit a final answer. Submitted teacher assignments appear under Submitted while awaiting review. Only the assigning teacher can review it. Coding tasks in Code Studio are weekly coding challenges. When asked for a coding task, use APPLICATION_STATE.codingChallenges to offer an active title and difficulty, and direct the learner to Coding Progress or the Challenges selector. If there is no active set, explain that the scheduler is preparing it. Never claim you created a challenge in chat. For help solving an active challenge, offer only an indirect thinking question or direct the learner to Ask assistant in Code Studio. Never provide its solution, algorithm, code, or private tests.' },
       ...(credentials.instructions
         ? [
             {
@@ -805,7 +807,8 @@ export function registerAssistantRoutes(
     withChatSlot(async (request, reply) => {
       const user = await identity(request),
         body = parse(chatSchema, request.body)
-      await ensureNoActiveQuiz(db, user.id)
+      const isTeacher = user.role_code === 'TEACHER'
+      if (!isTeacher) await ensureNoActiveQuiz(db, user.id)
       const credentials = await providerCredentials(db, user.id)
       let turn = await db.transaction(async (tx) => {
         await tx
@@ -999,6 +1002,7 @@ export function registerAssistantRoutes(
               turn.conversation_id,
               body.attachmentIds || [],
               body.message,
+              { selectedOnly: isTeacher },
             ),
             applicationContext(db, session, body.workspace, {
               query: body.message,
@@ -1075,14 +1079,24 @@ export function registerAssistantRoutes(
           latest.settingsRevision !== credentials.settingsRevision
         )
           fail('Your configuration changed. Please resend the message.', 409)
+        if (isTeacher) stream?.start()
         const result = await completeReply(credentials, prepared.messages, {
           fetcher,
           maxTokens: maxOutput,
           signal,
-          ...(stream
+          json: isTeacher,
+          ...(stream && !isTeacher
             ? { onDelta: (text) => stream.send('delta', { text }) }
             : {}),
         })
+        const teacherReply = isTeacher
+          ? readTeacherReply(result.text, application.standards, turn.id)
+          : null
+        const drafts = teacherReply?.drafts ?? []
+        if (drafts.length && body.attachmentIds?.some(id => !context.passages.some(p => p.documentId === id))) {
+          fail('Some attachment text is unavailable. Retry with a smaller document or paste the relevant passage.', 422)
+        }
+        const replyText = teacherReply?.message ?? result.text
         const usage = {
           ...usageFor(
             result.usage,
@@ -1104,23 +1118,27 @@ export function registerAssistantRoutes(
           historyTurns: history.length,
           applicationReadAt: application.readAt,
           homeworkReviewTaskId: application.homeworkReview?.taskId || null,
-          homeworkEvaluation: { status: 'pending' },
-          assessmentEvaluation: { status: 'pending' },
+          ...(!isTeacher && {
+            homeworkEvaluation: { status: 'pending' },
+            assessmentEvaluation: { status: 'pending' },
+          }),
+          ...(drafts.length > 0 && { teacherTaskId: drafts[0].id, teacherTaskIds: drafts.map(task => task.id) }),
           ...(turn.usage?.attachments?.length
             ? { attachments: turn.usage.attachments }
             : {}),
         }
         const cited = new Set(
-          [...result.text.matchAll(/\[(\d+)\]/g)].map((match) =>
+          [...replyText.matchAll(/\[(\d+)\]/g)].map((match) =>
             Number(match[1]),
           ),
         )
         ;[turn] = await db.transaction(async (tx) => {
+          for (const draft of drafts) await saveTask(tx, user.id, draft.id, draft)
           const [saved] = await tx
             .update(a.chatTurns)
             .set({
               status: 'COMPLETE',
-              assistant_content: result.text,
+              assistant_content: replyText,
               response_model: result.model,
               usage,
               citations: prepared.citations.filter((c) => cited.has(c.number)),
@@ -1128,15 +1146,17 @@ export function registerAssistantRoutes(
             })
             .where(eq(a.chatTurns.id, turn.id))
             .returning()
-          await tx
-            .insert(homeworkJobs)
-            .values({ turn_id: saved.id })
-            .onConflictDoNothing()
-          await tx
-            .insert(assessmentJobs)
-            .values({ id: saved.id, kind: 'TRACK' })
-            .onConflictDoNothing()
-          await enqueueConversationMemory(tx, saved.conversation_id)
+          if (!isTeacher) {
+            await tx
+              .insert(homeworkJobs)
+              .values({ turn_id: saved.id })
+              .onConflictDoNothing()
+            await tx
+              .insert(assessmentJobs)
+              .values({ id: saved.id, kind: 'TRACK' })
+              .onConflictDoNothing()
+            await enqueueConversationMemory(tx, saved.conversation_id)
+          }
           return [saved]
         })
         await db

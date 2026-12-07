@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChallengeSession, HintButton } from './ChallengeSession.jsx'
+import { ChallengeSession } from './ChallengeSession.jsx'
+import CodeAssistant from './CodeAssistant.jsx'
 import SourceEditor from './SourceEditor.jsx'
 import { executeCode } from './codeClient.js'
 import { CheckIcon, CopyIcon } from '../../ui/Icons.jsx'
@@ -8,7 +9,7 @@ import CodeConsolePane from './CodeConsolePane.jsx'
 import {
   CodeSumsDropdown,
   CodeSumsSidebar,
-  SelectedProblemBanner,
+  SelectedProblemPanel,
 } from './CodeSumsMenu.jsx'
 import { CODE_LANGUAGES } from './codeLanguages.js'
 import { LanguageDropdown, LanguageGate } from './LanguageSelector.jsx'
@@ -247,7 +248,7 @@ export default function CodeEditorPage({
       }`}
     >
       <header
-        className={`flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-2.5 sm:px-5 ${
+        className={`relative flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-2.5 sm:px-5 ${
           isDark
             ? 'border-slate-800/90 bg-[#181818]'
             : 'border-slate-200 bg-slate-50/70'
@@ -337,14 +338,13 @@ export default function CodeEditorPage({
             </>
           )}
 
-          {(code.trim() || selectedProblem) && (
-            <HintButton
-              key={selectedProblemId + language}
-              problem={selectedProblem}
-              language={language}
-              code={code}
-            />
-          )}
+          <CodeAssistant
+            key={selectedProblemId}
+            problem={selectedProblem}
+            language={language}
+            code={code}
+            isDark={isDark}
+          />
           <button
             type="button"
             disabled={
@@ -400,8 +400,9 @@ export default function CodeEditorPage({
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <SelectedProblemBanner
+          <SelectedProblemPanel
             problem={selectedProblem}
+            language={language}
             isDark={isDark}
             onClearSelection={() => handleSelectProblem('')}
           />

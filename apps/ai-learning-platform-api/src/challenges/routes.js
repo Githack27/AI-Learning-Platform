@@ -5,7 +5,7 @@ import { parse } from '../http/validation.js'
 import { codeRequest, codeLanguages } from '../code/routes.js'
 import { runCodingSkill } from './model.js'
 import { enrollLearners, generateWeekly } from './generation.js'
-import { hintQuestions } from './contracts.js'
+import { hintSchema } from './contracts.js'
 import {
   codingOverview,
   publicChallenge,
@@ -27,11 +27,14 @@ const submit = z
     requestId: z.uuid(),
   })
   .strict()
+const question = z.string().trim().min(1, 'Enter a question.').max(1000)
 const hint = z
   .object({
     challengeId: z.uuid().nullable(),
     language: z.enum(codeLanguages).nullable(),
     code: z.string().max(65536),
+    question,
+    history: z.array(hintSchema.extend({ question })).max(2).default([]),
   })
   .strict()
 
@@ -127,16 +130,20 @@ export function registerChallengeRoutes(app, db, options = {}) {
         ? await publicChallenge(db, owner, input.challengeId)
         : null
       const { value } = await runCodingSkill(db, owner, 'coding_hint', {
-        signal: AbortSignal.timeout(90000),
+        signal: AbortSignal.timeout(120000),
         fetcher: options.fetcher,
         input: {
           problem,
           language: input.language,
           studentDraft: input.code.slice(0, 3500),
-          focusKeys: Object.keys(hintQuestions),
+          history: input.history.map(({ question, reply }) => ({
+            question: question.slice(0, 500),
+            reply: reply.slice(0, 800),
+          })),
+          question: input.question,
         },
       })
-      return { hint: hintQuestions[value.focus] }
+      return value
     },
   )
 }

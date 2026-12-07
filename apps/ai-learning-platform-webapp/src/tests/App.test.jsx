@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App.jsx'
 import { api } from '../lib/api.js'
@@ -43,6 +43,7 @@ const session = {
   subjects: [{ name: 'Mathematics', interest_level: 4 }],
 }
 beforeEach(() => {
+  window.history.replaceState(null, '', '/')
   api.mockReset()
   api.mockImplementation(async (path) => {
     if (path === '/onboarding/options') return options
@@ -63,6 +64,9 @@ async function accountStep(user, confirm = 'a memorable learning passphrase') {
     name: 'Create account',
   })
   await user.click(registerTab)
+  await enterAccount(user, confirm)
+}
+async function enterAccount(user, confirm = 'a memorable learning passphrase') {
   await screen.findByLabelText('First name')
   await user.type(screen.getByLabelText('First name'), 'Ananya')
   await user.type(screen.getByLabelText('Username'), 'ananya')
@@ -201,4 +205,194 @@ test('sign-in is the default first tab, reports credential errors, accepts remem
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   await screen.findByLabelText('Email or username')
   expect(api.mock.calls.some(([path]) => path === '/auth/logout')).toBe(true)
+})
+
+const teacherSession = {
+  ...session,
+  user: { ...session.user, id: 'teacher-1', role_code: 'TEACHER' },
+  profile: {
+    details: {
+      board: 'Central Board of Secondary Education',
+      board_code: 'CBSE',
+      institution: 'Example School',
+      subject: 'Mathematics',
+    },
+  },
+  subjects: [],
+}
+
+test('the teacher registration URL requires a board and subject and skips subject interests', async () => {
+  window.history.replaceState(null, '', '/register/teacher')
+  const user = userEvent.setup()
+  render(<App />)
+  expect((await screen.findByRole('link', { name: 'Sign in' })).getAttribute('href')).toBe('/')
+  await enterAccount(user)
+  await screen.findByRole('heading', { name: 'Tell us what you teach' })
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(screen.getByRole('heading', { name: 'Tell us what you teach' })).toBeTruthy()
+  await selectOption(user, 'Board of education', /Central Board/)
+  await selectOption(user, 'Subject you teach', 'Mathematics')
+  await user.type(screen.getByLabelText(/Institute/), 'Example School')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('heading', { name: 'Set your preferences' })
+  expect(screen.queryByRole('combobox', { name: /Subjects and interests/ })).toBeNull()
+
+  api.mockImplementation(async (path) => path === '/auth/me' ? teacherSession : {})
+  await user.click(screen.getByRole('button', { name: 'Create my account' }))
+  await screen.findByRole('heading', { name: 'Teaching workspace' })
+  const [, { body }] = api.mock.calls.find(([path]) => path === '/auth/register/teacher')
+  expect(body.profile).toEqual({
+    details: { education_board_id: 1, subject_id: 1, institution_name: 'Example School' },
+  })
+  expect(body.preferences).not.toHaveProperty('subjects')
+  expect(window.location.pathname).toBe('/')
+})
+
+test('the teacher workspace saves task drafts to the API and keeps timetable lessons between views', async () => {
+  const tasks = []
+  const submission = { student_id: 'student-1', username: 'sam', student: 'Sam', answer: '3/4' }
+  api.mockImplementation(async (path, request) => {
+    if (path === '/auth/me') return teacherSession
+    if (path === '/onboarding/options') return options
+    if (path === '/teachers/tasks' && request.method === 'POST') tasks.push({ ...request.body, owned: true, version: 1 })
+    if (path.endsWith('/publish')) {
+      expect(request.body).toEqual({ version: 1, institute: 'Example School' })
+      tasks[0] = { ...tasks[0], published_at: '2026-12-07T00:00:00Z', submissions: 1 }
+    }
+    if (path.includes('/submissions?')) return { items: [{ ...submission }] }
+    if (path.endsWith('/submissions/student-1')) {
+      Object.assign(submission, request.body, { reviewed_at: '2026-12-07T12:00:00Z' })
+    }
+    if (path.startsWith('/teachers/tasks?')) return { items: [...tasks] }
+    return []
+  })
+  const user = userEvent.setup()
+  render(<App />)
+
+  const tiles = within(await screen.findByRole('region', { name: 'Workspace tiles' }))
+  expect(tiles.getAllByRole('button').map((button) => button.textContent)).toEqual([
+    'Syllabus', 'Tasks', 'Exam', 'Assessments', 'Notes', 'Meetings', 'Announcements', 'Time Table', 'Profile',
+  ])
+  expect(screen.getByRole('button', { name: /Personal Assistant/ })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Pages' }))
+  const menu = within(screen.getByRole('menu', { name: 'Pages menu' }))
+  expect(menu.queryByRole('menuitemradio', { name: 'Quiz' })).toBeNull()
+  await user.click(menu.getByRole('menuitemradio', { name: 'Tasks' }))
+  await user.click(screen.getByRole('button', { name: 'New task' }))
+  await user.type(screen.getByLabelText('Title'), 'Revisit fractions')
+  await user.type(screen.getByLabelText('Instructions and questions'), 'Compare two equivalent fractions.')
+  const maximum = screen.getByLabelText('Maximum marks')
+  expect(maximum.value).toBe('100')
+  await user.clear(maximum)
+  await user.type(maximum, '20')
+  await user.click(screen.getByRole('button', { name: 'Save draft' }))
+  expect(await screen.findByRole('heading', { name: 'Revisit fractions' })).toBeTruthy()
+  expect(tasks[0].title).toBe('Revisit fractions')
+  expect(tasks[0].max_marks).toBe(20)
+  await user.click(screen.getByRole('button', { name: 'Publish to all standards at Example School' }))
+  await user.click(await screen.findByRole('button', { name: 'Submissions (1)' }))
+  const score = await screen.findByLabelText('Score out of 20')
+  await user.type(score, '21')
+  await user.click(screen.getByRole('button', { name: 'Send review' }))
+  expect(score.validity.rangeOverflow).toBe(true)
+  expect(submission.reviewed_at).toBeUndefined()
+  await user.clear(score)
+  await user.type(score, '0')
+  await user.click(screen.getByRole('button', { name: 'Send review' }))
+  expect(await screen.findByText('0/20')).toBeTruthy()
+  expect(submission.feedback).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+  await user.click(screen.getByRole('button', { name: 'Time Table' }))
+  await user.click(screen.getByRole('button', { name: 'Add lesson' }))
+  expect(screen.getByLabelText('Lesson').value).toBe('Mathematics')
+  await user.type(screen.getByLabelText('Class'), 'Class 6')
+  fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:00' } })
+  fireEvent.change(screen.getByLabelText('End time'), { target: { value: '11:00' } })
+  await user.click(screen.getByRole('button', { name: 'Save lesson' }))
+  expect(within(screen.getByRole('heading', { name: 'Monday' }).parentElement).getByText('Class 6 · 10:00–11:00')).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Back to Home' }))
+  await user.click(screen.getByRole('button', { name: 'Tasks' }))
+  expect(await screen.findByRole('heading', { name: 'Revisit fractions' })).toBeTruthy()
+  expect(api.mock.calls.some(([path]) => path.startsWith('/tasks'))).toBe(false)
+})
+
+test('students can open a teacher-supplied meeting link from their dashboard', async () => {
+  api.mockImplementation(async (path) => path === '/auth/me' ? session : [])
+  const user = userEvent.setup()
+  const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+  try {
+    render(<App />)
+    const tiles = within(await screen.findByRole('region', { name: 'Workspace tiles' }))
+    expect(tiles.queryByRole('button', { name: 'Time Table' })).toBeNull()
+    await user.click(tiles.getByRole('button', { name: 'Meetings' }))
+    const link = screen.getByLabelText('Meeting link from your teacher')
+    await user.type(link, 'http://example.test/room')
+    await user.click(screen.getByRole('button', { name: 'Join meeting' }))
+    expect(screen.getByText('Enter a valid HTTPS meeting link.')).toBeTruthy()
+    expect(open).not.toHaveBeenCalled()
+    await user.clear(link)
+    await user.type(link, 'https://example.test/room')
+    await user.click(screen.getByRole('button', { name: 'Join meeting' }))
+    expect(open).toHaveBeenCalledWith('https://example.test/room', '_blank', 'noopener,noreferrer')
+  } finally {
+    open.mockRestore()
+  }
+})
+
+test('teacher and tutor cards share status counts, submission filters and review updates', async () => {
+  const teacher = { id: 'test-task', source: 'teacher', title: 'Compare fractions', teacher: 'A. Rao', subject: 'Mathematics', status: 'ready', maxMarks: 20 }
+  const tutor = { id: 'tutor-task', source: 'tutor', title: 'Identify sets', subject: 'Mathematics', status: 'submitted', score: 20 }
+  const details = { id: teacher.id, instructions: 'Which fraction is larger?', teacher: teacher.teacher, max_marks: 20 }
+  api.mockImplementation(async (path, request) => {
+    if (path === '/auth/me') return session
+    if (path.startsWith('/tasks?')) {
+      const { searchParams } = new URL(path, 'http://localhost')
+      const status = searchParams.get('status')
+      const items = [teacher, tutor].filter(t => !status || t.status === status)
+      return { items: items.map(t => ({ ...t })), total: items.length,
+        stats: { total: 2, ready: Number(teacher.status === 'ready'), completed: 1 + Number(teacher.status === 'submitted') },
+        performanceBySubject: [{ subject: 'Mathematics' }] }
+    }
+    if (path === '/class-tasks/test-task') return { ...details }
+    if (path === '/tasks/tutor-task/open') return {
+      ...tutor, questions: [], answers: [], dueAt: '2026-12-07T12:00:00Z', submittedAt: '2026-12-07T11:00:00Z',
+    }
+    if (path === '/class-tasks/test-task/answer') {
+      details.answer = request.body.answer
+      details.submitted_at = '2026-12-07T10:00:00Z'
+      Object.assign(teacher, { status: 'submitted', submittedAt: details.submitted_at })
+      return { submitted_at: details.submitted_at }
+    }
+    return []
+  })
+  const user = userEvent.setup()
+  render(<App />)
+  const tiles = within(await screen.findByRole('region', { name: 'Workspace tiles' }))
+  await user.click(tiles.getByRole('button', { name: 'Tasks' }))
+  await screen.findByRole('tab', { name: 'All 2' })
+  const deck = within(screen.getByLabelText('Assigned task deck'))
+  expect(deck.getByRole('button', { name: /Identify sets/ })).toBeTruthy()
+  expect(deck.getByRole('button', { name: /Compare fractions.*A\. Rao/ })).toBeTruthy()
+  await user.click(screen.getByRole('tab', { name: 'Assigned 1' }))
+  await user.click(await screen.findByRole('button', { name: /Compare fractions/ }))
+  const assignments = within(await screen.findByRole('region', { name: 'Assignment from your teacher' }))
+  await user.type(await assignments.findByLabelText('Your answer'), 'Three quarters.')
+  await user.click(assignments.getByRole('button', { name: 'Submit final answer' }))
+  expect((await screen.findByRole('tab', { name: 'Submitted 2' })).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: 'Assigned 0' })).toBeTruthy()
+  await screen.findByText('Awaiting teacher review.')
+  expect(screen.queryByRole('button', { name: 'Submit final answer' })).toBeNull()
+  details.reviewed_at = '2026-12-07T12:00:00Z'
+  details.score = 18
+  details.feedback = null
+  Object.assign(teacher, { reviewedAt: details.reviewed_at, score: details.score })
+  await user.click(screen.getByRole('button', { name: 'Refresh tasks' }))
+  expect(await screen.findByRole('button', { name: /Reviewed.*Compare fractions.*18\/20/ })).toBeTruthy()
+  expect(await screen.findByText('Teacher review · 18/20')).toBeTruthy()
+  expect(api.mock.calls.some(([path]) => path === '/tasks/test-task/open')).toBe(false)
+  await user.click(screen.getByRole('button', { name: /Identify sets/ }))
+  expect(await screen.findByRole('button', { name: 'Ask tutor to review my answers' })).toBeTruthy()
+  expect(screen.queryByRole('region', { name: 'Assignment from your teacher' })).toBeNull()
 })

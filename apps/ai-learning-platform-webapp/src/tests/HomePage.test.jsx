@@ -97,8 +97,10 @@ test('keeps tools at top above separated bottom sections and shows backend-linke
     'Quiz',
     'Assessments',
     'Code Editor',
+    'Coding progress',
     'Notes',
     'Meetings',
+    'Announcements',
     'Profile',
   ])
 
@@ -196,4 +198,53 @@ test('TileCard renders title, icon, and invokes click handler', async () => {
   expect(screen.getByTestId('tile-icon')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Syllabus' }))
   expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+test('highlights active pending tasks cleanly without truncating card headers in mid-size 3-col grid', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  vi.setSystemTime(new Date(2026, 11, 3, 10, 30))
+
+  api.mockImplementation(async (path) => {
+    if (path === '/tasks') {
+      return {
+        items: [],
+        pendingItems: [{ id: 'ct-1', title: 'Test', source: 'teacher', subject: 'Mathematics', status: 'ready' }],
+        stats: { pending: 1 },
+      }
+    }
+    if (path === '/activity') {
+      return {
+        today: '2026-12-03',
+        streakDays: 1,
+        activeDaysThisWeek: 1,
+        week: [],
+      }
+    }
+    return { items: [] }
+  })
+
+  const onNavigate = vi.fn()
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(
+    <HomePage
+      user={{ id: 'u3', first_name: 'Aria', last_name: 'R' }}
+      onNavigate={onNavigate}
+    />,
+  )
+
+  const dock = screen.getByRole('region', {
+    name: 'Pending work, unsaved notes, meetings, and assistant questions',
+  })
+  expect(await within(dock).findByText('1 pending')).toBeTruthy()
+  expect(within(dock).getByText('Test')).toBeTruthy()
+  expect(within(dock).getByText('Mathematics')).toBeTruthy()
+
+  const topGrid = dock.firstElementChild
+  expect(topGrid.className).toContain('@lg:grid-cols-3')
+  expect(topGrid.className).toContain('grid-cols-1')
+  expect(within(dock).getByRole('heading', { name: 'Pending Tasks' }).className).not.toContain('truncate')
+  expect(within(dock).getByRole('heading', { name: 'Pending Assessments' }).className).not.toContain('truncate')
+
+  await user.click(within(dock).getByRole('button', { name: /Test/ }))
+  expect(onNavigate).toHaveBeenCalledWith('tasks')
 })

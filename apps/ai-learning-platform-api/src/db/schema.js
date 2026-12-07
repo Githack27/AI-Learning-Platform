@@ -29,8 +29,16 @@ const lookup = (name, length = 120) =>
     is_active: boolean().notNull().default(true),
   })
 
+export const userRoles = pgTable('user_roles', {
+  code: varchar({ length: 30 }).primaryKey(),
+  name: varchar({ length: 80 }).notNull(),
+})
 export const users = pgTable('users', {
   id: uuid().primaryKey().defaultRandom(),
+  role_code: varchar({ length: 30 })
+    .notNull()
+    .default('STUDENT')
+    .references(() => userRoles.code),
   first_name: varchar({ length: 100 }).notNull(),
   last_name: varchar({ length: 100 }),
   username: citext().notNull().unique(),
@@ -55,9 +63,7 @@ export const learnerProfiles = pgTable('learner_profiles', {
     .notNull()
     .unique()
     .references(() => users.id, { onDelete: 'cascade' }),
-  learner_type_id: smallint()
-    .notNull()
-    .references(() => learnerTypes.id),
+  learner_type_id: smallint().references(() => learnerTypes.id),
   profile_completed: boolean().notNull().default(false),
   onboarding_completed: boolean().notNull().default(false),
   ...timestamps(),
@@ -81,6 +87,18 @@ export const educationBoards = pgTable('education_boards', {
   short_name: varchar({ length: 80 }),
   is_active: boolean().notNull().default(true),
   synced_at: timestamp({ withTimezone: true }),
+})
+export const teacherDetails = pgTable('teacher_details', {
+  learner_profile_id: uuid()
+    .primaryKey()
+    .references(() => learnerProfiles.id, { onDelete: 'cascade' }),
+  education_board_id: smallint()
+    .notNull()
+    .references(() => educationBoards.id),
+  subject_id: smallint()
+    .notNull()
+    .references(() => subjects.id),
+  institution_name: varchar({ length: 200 }),
 })
 export const schoolClasses = pgTable('school_classes', {
   id: smallserial().primaryKey(),

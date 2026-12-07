@@ -157,7 +157,7 @@ export function ResourceCard({ resource }) {
     </article>
   )
 }
-export default function SyllabusPage({ onContextChange }) {
+export default function SyllabusPage({ onContextChange, teachingDetails }) {
   const [state, setState] = useState({
     loading: true,
     error: '',
@@ -178,7 +178,7 @@ export default function SyllabusPage({ onContextChange }) {
   const requestedCatalogues = useRef(new Set())
   useEffect(() => {
     onContextChange?.({
-      syllabus: filters,
+      syllabus: filters?.boardCode && filters?.grade ? filters : null,
       syllabusTab: tab,
       knowledgeAdmin: showAdmin,
     })
@@ -414,12 +414,12 @@ export default function SyllabusPage({ onContextChange }) {
     )
   const defaultFilters = {
     country: 'IN',
-    boardCode: '',
+    boardCode: teachingDetails?.board_code ?? '',
     grade: '',
     educationLevel: 'SCHOOL',
     academicYear: `${new Date().getFullYear()}-${String((new Date().getFullYear() + 1) % 100).padStart(2, '0')}`,
     language: 'English',
-    subject: '',
+    subject: teachingDetails?.subject ?? '',
     resourceTypes: ['SYLLABUS', 'TEXTBOOK'],
   }
   const current = filters || defaultFilters
@@ -459,14 +459,15 @@ export default function SyllabusPage({ onContextChange }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="mb-2 text-[11px] font-semibold tracking-[.16em] text-brand uppercase">
-            Your learning library
+            {teachingDetails ? 'Your teaching library' : 'Your learning library'}
           </p>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
-            A clearer path through your studies.
+            {teachingDetails ? 'Syllabus and textbooks' : 'A clearer path through your studies.'}
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
-            Your syllabus and textbooks, from the people who publish them.
-            Explore beyond your curriculum whenever you like.
+            {teachingDetails
+              ? 'Find curriculum materials for the classes you teach.'
+              : 'Your syllabus and textbooks, from the people who publish them. Explore beyond your curriculum whenever you like.'}
           </p>
         </div>
         {state.context.isAdmin && (

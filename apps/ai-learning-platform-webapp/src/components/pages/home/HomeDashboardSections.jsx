@@ -328,40 +328,68 @@ export function QuizLeaderboardBanner({ leaderboard = null }) {
   )
 }
 
+function ArrowUpRightIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 17 17 7" />
+      <path d="M8 7h9v9" />
+    </svg>
+  )
+}
+
 function CardHeader({
   badgeClass,
   iconKind,
   title,
   count,
+  statusLabel,
+  activePillClass = 'bg-slate-900 text-white',
   actionLabel,
   onAction,
 }) {
+  const hasCount = count > 0
   return (
-    <div className="flex items-center justify-between gap-2 pb-2.5">
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={`grid size-7 shrink-0 place-items-center rounded-lg ${badgeClass}`}
-        >
-          <SectionBadgeIcon kind={iconKind} />
-        </span>
-        <h3 className="truncate text-[13px] font-semibold text-slate-900">
-          {title}
-        </h3>
-        {count > 0 && (
-          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-700 tabular-nums">
-            {count}
+    <div className="pb-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className={`grid size-8 shrink-0 place-items-center rounded-xl ${badgeClass}`}
+          >
+            <SectionBadgeIcon kind={iconKind} />
           </span>
+          {hasCount && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-tight tabular-nums ${activePillClass}`}
+            >
+              {statusLabel || `${count} pending`}
+            </span>
+          )}
+        </div>
+        {actionLabel && onAction && (
+          <button
+            type="button"
+            onClick={onAction}
+            aria-label={actionLabel}
+            title={actionLabel}
+            className="grid size-7 shrink-0 place-items-center rounded-lg border border-slate-200/80 bg-white/90 text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ArrowUpRightIcon />
+          </button>
         )}
       </div>
-      {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          className="shrink-0 rounded-lg px-2 py-1 text-[11.5px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-        >
-          {actionLabel}
-        </button>
-      )}
+      <h3 className="font-display mt-2.5 text-[14px] leading-snug font-semibold text-slate-900">
+        {title}
+      </h3>
     </div>
   )
 }
@@ -369,6 +397,7 @@ function CardHeader({
 export function HomeWorkspaceSections({
   userId,
   pendingTasks = [],
+  pendingTaskCount = pendingTasks.length,
   pendingAssessments = [],
   unsavedNote = null,
   upcomingMeetings = [],
@@ -381,6 +410,12 @@ export function HomeWorkspaceSections({
 }) {
   const visibleTasks = pendingTasks.slice(0, 4)
   const visibleAssessments = pendingAssessments.slice(0, 4)
+  const hasTasks = pendingTasks.length > 0
+  const hasPastDueTask = pendingTasks.some((task) => task.isPastDue)
+  const hasAssessments = pendingAssessments.length > 0
+  const hasDraftNote = Boolean(unsavedNote)
+  const hasMeetings = upcomingMeetings.length > 0
+  const hasReplies = pendingReplies.length > 0
   const draftContent = unsavedNote?.content ?? ''
   const draftTitle = unsavedNote?.title ?? ''
 
@@ -392,115 +427,216 @@ export function HomeWorkspaceSections({
   return (
     <section
       aria-label="Pending work, unsaved notes, meetings, and assistant questions"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3.5 @2xl:gap-4"
     >
-      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-3">
-        <div className="flex min-h-[156px] flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+      <div className="grid grid-cols-1 gap-3.5 @lg:grid-cols-3 @2xl:gap-4">
+        <div
+          className={`flex min-h-[168px] flex-col justify-between rounded-2xl border p-3.5 transition-shadow sm:p-4 ${
+            hasTasks
+              ? hasPastDueTask
+                ? 'border-rose-300/90 bg-gradient-to-b from-rose-50/60 via-white to-white shadow-[0_2px_12px_rgba(225,29,72,0.08)] ring-1 ring-rose-500/15'
+                : 'border-emerald-300/90 bg-gradient-to-b from-emerald-50/60 via-white to-white shadow-[0_2px_12px_rgba(16,185,129,0.08)] ring-1 ring-emerald-500/15'
+              : 'border-slate-200/85 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
+          }`}
+        >
           <div>
             <CardHeader
-              badgeClass="bg-emerald-50 text-emerald-700"
+              badgeClass={
+                hasTasks
+                  ? hasPastDueTask
+                    ? 'bg-rose-100 text-rose-700'
+                    : 'bg-emerald-100 text-emerald-700'
+                  : 'bg-emerald-50 text-emerald-700'
+              }
               iconKind="tasks"
               title="Pending Tasks"
-              count={pendingTasks.length}
+              count={pendingTaskCount}
+              statusLabel={
+                hasPastDueTask
+                  ? `${pendingTaskCount} attention`
+                  : `${pendingTaskCount} pending`
+              }
+              activePillClass={
+                hasPastDueTask
+                  ? 'bg-rose-600 text-white shadow-2xs'
+                  : 'bg-emerald-600 text-white shadow-2xs'
+              }
               actionLabel="Tasks"
               onAction={onOpenTasks}
             />
             {visibleTasks.length === 0 ? (
-              <p className="mt-2 rounded-xl border border-dashed border-slate-200/80 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
+              <p className="mt-1 rounded-xl border border-dashed border-slate-200/80 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
                 No pending tasks
               </p>
             ) : (
-              <ul className="mt-1.5 flex flex-col gap-1.5">
+              <ul className="mt-1 flex flex-col gap-2">
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <button
                       type="button"
                       onClick={onOpenTasks}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2 text-left text-xs transition hover:border-emerald-200 hover:bg-emerald-50/50"
+                      className={`group flex w-full flex-col gap-1.5 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-all hover:shadow-xs ${
+                        task.isPastDue
+                          ? 'border-rose-200/90 hover:border-rose-400'
+                          : 'border-emerald-200/85 hover:border-emerald-400'
+                      }`}
                     >
-                      <span className="truncate font-medium text-slate-800">
-                        {task.title}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium ${
-                          task.isPastDue
-                            ? 'bg-rose-50 text-rose-600'
-                            : 'bg-white text-slate-500'
-                        }`}
-                      >
-                        {task.isPastDue ? 'Past due' : task.subject}
-                      </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`size-2 shrink-0 rounded-full ${
+                              task.isPastDue ? 'bg-rose-500' : 'bg-emerald-500'
+                            }`}
+                          />
+                          <span className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-slate-900">
+                            {task.title}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 text-[11px] font-semibold opacity-0 transition-opacity group-hover:opacity-100 ${
+                            task.isPastDue ? 'text-rose-700' : 'text-emerald-700'
+                          }`}
+                        >
+                          Open →
+                        </span>
+                      </div>
+                      {(task.subject || task.isPastDue) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pl-4">
+                          {task.isPastDue && (
+                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200/80">
+                              Past due
+                            </span>
+                          )}
+                          {task.subject && (
+                            <span className="rounded-md bg-emerald-50/90 px-2 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200/70">
+                              {task.subject}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-          {pendingTasks.length > visibleTasks.length && onOpenTasks && (
+          {hasTasks && onOpenTasks && (
             <button
               type="button"
               onClick={onOpenTasks}
-              className="mt-2.5 self-start text-[11.5px] font-semibold text-emerald-700 hover:underline"
+              className={`mt-3 flex items-center justify-between border-t pt-2.5 text-xs font-semibold transition-colors ${
+                hasPastDueTask
+                  ? 'border-rose-100 text-rose-700 hover:text-rose-900'
+                  : 'border-emerald-100 text-emerald-700 hover:text-emerald-900'
+              }`}
             >
-              +{pendingTasks.length - visibleTasks.length} more
+              <span>
+                {pendingTaskCount > visibleTasks.length
+                  ? `+${pendingTaskCount - visibleTasks.length} more tasks`
+                  : 'Review tasks'}
+              </span>
+              <span aria-hidden="true">→</span>
             </button>
           )}
         </div>
 
-        <div className="flex min-h-[156px] flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+        <div
+          className={`flex min-h-[168px] flex-col justify-between rounded-2xl border p-3.5 transition-shadow sm:p-4 ${
+            hasAssessments
+              ? 'border-teal-300/90 bg-gradient-to-b from-teal-50/60 via-white to-white shadow-[0_2px_12px_rgba(20,184,166,0.08)] ring-1 ring-teal-500/15'
+              : 'border-slate-200/85 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
+          }`}
+        >
           <div>
             <CardHeader
-              badgeClass="bg-teal-50 text-teal-700"
+              badgeClass={
+                hasAssessments
+                  ? 'bg-teal-100 text-teal-700'
+                  : 'bg-teal-50 text-teal-700'
+              }
               iconKind="assessments"
               title="Pending Assessments"
               count={pendingAssessments.length}
+              activePillClass="bg-teal-600 text-white shadow-2xs"
               actionLabel="Assessments"
               onAction={onOpenAssessments}
             />
             {visibleAssessments.length === 0 ? (
-              <p className="mt-2 rounded-xl border border-dashed border-slate-200/80 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
+              <p className="mt-1 rounded-xl border border-dashed border-slate-200/80 bg-slate-50/50 px-3 py-4 text-center text-xs text-slate-400">
                 No pending assessments
               </p>
             ) : (
-              <ul className="mt-1.5 flex flex-col gap-1.5">
+              <ul className="mt-1 flex flex-col gap-2">
                 {visibleAssessments.map((assessment) => (
                   <li key={assessment.id}>
                     <button
                       type="button"
                       onClick={onOpenAssessments}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2 text-left text-xs transition hover:border-teal-200 hover:bg-teal-50/50"
+                      className="group flex w-full flex-col gap-1.5 rounded-xl border border-teal-200/85 bg-white px-3 py-2.5 text-left shadow-2xs transition-all hover:border-teal-400 hover:shadow-xs"
                     >
-                      <span className="truncate font-medium text-slate-800">
-                        {assessment.title}
-                      </span>
-                      <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-slate-500">
-                        {assessment.dueLabel || assessment.status}
-                      </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full bg-teal-500"
+                          />
+                          <span className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-slate-900">
+                            {assessment.title}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-teal-700 opacity-0 transition-opacity group-hover:opacity-100">
+                          Open →
+                        </span>
+                      </div>
+                      {(assessment.dueLabel || assessment.status) && (
+                        <div className="pl-4">
+                          <span className="rounded-md bg-teal-50/90 px-2 py-0.5 font-mono text-[11px] font-medium text-teal-800 ring-1 ring-teal-200/70">
+                            {assessment.dueLabel || assessment.status}
+                          </span>
+                        </div>
+                      )}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-          {pendingAssessments.length > visibleAssessments.length &&
-            onOpenAssessments && (
-              <button
-                type="button"
-                onClick={onOpenAssessments}
-                className="mt-2.5 self-start text-[11.5px] font-semibold text-teal-700 hover:underline"
-              >
-                +{pendingAssessments.length - visibleAssessments.length} more
-              </button>
-            )}
+          {hasAssessments && onOpenAssessments && (
+            <button
+              type="button"
+              onClick={onOpenAssessments}
+              className="mt-3 flex items-center justify-between border-t border-teal-100 pt-2.5 text-xs font-semibold text-teal-700 transition-colors hover:text-teal-900"
+            >
+              <span>
+                {pendingAssessments.length > visibleAssessments.length
+                  ? `+${pendingAssessments.length - visibleAssessments.length} more assessments`
+                  : 'Review assessments'}
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
 
-        <div className="flex min-h-[156px] flex-col justify-between rounded-2xl border border-slate-200/85 bg-slate-50/70 p-4 shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
+        <div
+          className={`flex min-h-[168px] flex-col justify-between rounded-2xl border p-3.5 transition-shadow sm:p-4 ${
+            hasDraftNote
+              ? 'border-indigo-300/85 bg-gradient-to-b from-indigo-50/55 via-white to-white shadow-[0_2px_12px_rgba(54,89,184,0.07)] ring-1 ring-indigo-500/15'
+              : 'border-slate-200/85 bg-slate-50/75 shadow-[0_1px_4px_rgba(15,23,42,0.02)]'
+          }`}
+        >
           <div className="flex flex-1 flex-col">
             <CardHeader
-              badgeClass="bg-indigo-50 text-brand-deep"
+              badgeClass={
+                hasDraftNote
+                  ? 'bg-indigo-100 text-brand-deep'
+                  : 'bg-indigo-50 text-brand-deep'
+              }
               iconKind="notes"
               title="Unsaved Notes"
-              count={unsavedNote ? 1 : 0}
+              count={hasDraftNote ? 1 : 0}
+              statusLabel="Draft"
+              activePillClass="bg-brand text-white shadow-2xs"
               actionLabel="Open Notes"
               onAction={onOpenNotes}
             />
@@ -512,7 +648,7 @@ export function HomeWorkspaceSections({
               }
               placeholder="Title"
               aria-label="Unsaved note title"
-              className="mt-1 w-full border-b border-slate-200/90 bg-transparent pb-1.5 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:border-brand/60 focus:outline-none"
+              className="mt-1 w-full border-b border-slate-200/90 bg-transparent pb-1.5 text-[13px] font-semibold text-slate-900 placeholder:text-slate-400 focus:border-brand/60 focus:outline-none"
             />
             <textarea
               rows={3}
@@ -527,7 +663,7 @@ export function HomeWorkspaceSections({
           </div>
 
           {unsavedNote && (
-            <div className="mt-2 flex items-center justify-between border-t border-slate-200/75 pt-2 text-[11px]">
+            <div className="mt-2 flex items-center justify-between border-t border-slate-200/75 pt-2.5 text-xs">
               <button
                 type="button"
                 onClick={() => clearUnsavedNote(userId)}
@@ -540,22 +676,34 @@ export function HomeWorkspaceSections({
                 onClick={onOpenNotes}
                 className="font-semibold text-brand-deep hover:underline"
               >
-                Save in Notes
+                Save in Notes →
               </button>
             </div>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
-        <div className="flex min-h-[126px] flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-4 shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+      <div className="grid grid-cols-1 gap-3.5 @lg:grid-cols-2 @2xl:gap-4">
+        <div
+          className={`flex min-h-[132px] flex-col justify-between rounded-2xl border p-3.5 transition-shadow sm:p-4 ${
+            hasMeetings
+              ? 'border-cyan-300/90 bg-gradient-to-b from-cyan-50/55 via-white to-white shadow-[0_2px_10px_rgba(8,145,178,0.07)]'
+              : 'border-slate-200/85 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.03)]'
+          }`}
+        >
           <div>
             <CardHeader
-              badgeClass="bg-cyan-50 text-cyan-700"
+              badgeClass={
+                hasMeetings
+                  ? 'bg-cyan-100 text-cyan-700'
+                  : 'bg-cyan-50 text-cyan-700'
+              }
               iconKind="meetings"
               title="Upcoming Meetings"
               count={upcomingMeetings.length}
-              actionLabel={upcomingMeetings.length > 0 ? 'View' : undefined}
+              statusLabel={`${upcomingMeetings.length} scheduled`}
+              activePillClass="bg-cyan-600 text-white shadow-2xs"
+              actionLabel={hasMeetings ? 'View' : undefined}
               onAction={onOpenMeetings}
             />
             {upcomingMeetings.length === 0 ? (
@@ -563,16 +711,16 @@ export function HomeWorkspaceSections({
                 No upcoming meetings scheduled
               </p>
             ) : (
-              <ul className="mt-1.5 flex flex-col gap-1.5">
+              <ul className="mt-1 flex flex-col gap-2">
                 {upcomingMeetings.map((meeting) => (
                   <li
                     key={meeting.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/75 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-cyan-200/80 bg-white px-3 py-2.5 text-[13px] shadow-2xs"
                   >
-                    <span className="truncate font-medium text-slate-800">
+                    <span className="truncate font-semibold text-slate-900">
                       {meeting.title}
                     </span>
-                    <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] text-slate-500">
+                    <span className="shrink-0 rounded-md bg-cyan-50 px-2 py-0.5 font-mono text-[11px] font-medium text-cyan-800">
                       {meeting.time}
                     </span>
                   </li>
@@ -582,14 +730,22 @@ export function HomeWorkspaceSections({
           </div>
         </div>
 
-        <div className="flex min-h-[126px] flex-col justify-between rounded-2xl border border-indigo-200/65 bg-indigo-50/35 p-4 shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
+        <div
+          className={`flex min-h-[132px] flex-col justify-between rounded-2xl border p-3.5 transition-shadow sm:p-4 ${
+            hasReplies
+              ? 'border-indigo-300/90 bg-gradient-to-b from-indigo-50/70 via-white to-white shadow-[0_2px_10px_rgba(54,89,184,0.08)]'
+              : 'border-indigo-200/65 bg-indigo-50/35 shadow-[0_1px_4px_rgba(15,23,42,0.02)]'
+          }`}
+        >
           <div>
             <CardHeader
               badgeClass="bg-indigo-100/90 text-brand-deep"
               iconKind="assistant"
               title="Agent Questions · Pending Reply"
               count={pendingReplies.length}
-              actionLabel={pendingReplies.length > 0 ? 'Reply' : undefined}
+              statusLabel={`${pendingReplies.length} awaiting`}
+              activePillClass="bg-brand-deep text-white shadow-2xs"
+              actionLabel={hasReplies ? 'Reply' : undefined}
               onAction={
                 onOpenReplies
                   ? () => onOpenReplies(pendingReplies[0])
@@ -601,20 +757,20 @@ export function HomeWorkspaceSections({
                 No pending questions from your assistant
               </p>
             ) : (
-              <ul className="mt-1.5 flex flex-col gap-1.5">
+              <ul className="mt-1 flex flex-col gap-2">
                 {pendingReplies.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-white/90 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200/80 bg-white px-3 py-2.5 text-[13px] shadow-2xs"
                   >
-                    <span className="truncate font-medium text-slate-800">
+                    <span className="truncate font-semibold text-slate-900">
                       {item.prompt}
                     </span>
                     {onOpenReplies && (
                       <button
                         type="button"
                         onClick={() => onOpenReplies(item)}
-                        className="shrink-0 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-brand-deep hover:bg-indigo-100"
+                        className="shrink-0 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-brand-deep hover:bg-indigo-100"
                       >
                         Answer
                       </button>

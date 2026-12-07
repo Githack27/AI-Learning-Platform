@@ -1,3 +1,4 @@
+import InstituteEditor from './InstituteEditor.jsx'
 import SchoolGroupEditor from './SchoolGroupEditor.jsx'
 function getInitials(firstName, lastName) {
   return [firstName, lastName]
@@ -91,6 +92,7 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
   const preferences = session?.preferences || null
   const goals = session?.goals || []
   const subjects = session?.subjects || []
+  const isTeacher = account.role_code === 'TEACHER'
 
   const fullName = [account.first_name, account.last_name]
     .filter(Boolean)
@@ -133,7 +135,7 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
   ]
 
   const preferenceItems = [
-    { label: 'Learner category', value: profile?.learner_type_name },
+    ...(!isTeacher ? [{ label: 'Learner category', value: profile?.learner_type_name }] : []),
     { label: 'Preferred language', value: preferences?.language },
     { label: 'Timezone', value: preferences?.timezone },
     { label: 'Date format', value: preferences?.date_format },
@@ -143,13 +145,15 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
     <div className="w-full space-y-5 p-5 sm:p-8">
       <div>
         <p className="mb-2 text-[11px] font-semibold tracking-[.16em] text-brand uppercase">
-          Your learning account
+          {isTeacher ? 'Your teaching account' : 'Your learning account'}
         </p>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
           Profile
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-          Your account information, learner setup, goals, and subject interests.
+          {isTeacher
+            ? 'Your account information, teaching details, and preferences.'
+            : 'Your account information, learner setup, goals, and subject interests.'}
         </p>
       </div>
 
@@ -163,7 +167,7 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="font-display truncate text-lg font-semibold text-slate-900">
-              {fullName || 'Learner'}
+              {fullName || (isTeacher ? 'Teacher' : 'Learner')}
             </h2>
             {account.username && (
               <p className="truncate text-xs font-medium text-slate-500">
@@ -171,9 +175,9 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
               </p>
             )}
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {profile?.learner_type_name && (
+              {(isTeacher || profile?.learner_type_name) && (
                 <span className="rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">
-                  {profile.learner_type_name}
+                  {isTeacher ? 'Teacher' : profile.learner_type_name}
                 </span>
               )}
               {profile?.onboarding_completed && (
@@ -191,13 +195,26 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
         </div>
       </ProfileCard>
 
-      <SchoolGroupEditor session={session} onUpdate={onSessionUpdate} />
+      {(isTeacher || ['SCHOOL', 'COLLEGE'].includes(profile?.learner_type_code)) && (
+        <InstituteEditor institute={profile?.details?.institution} standard={profile?.details?.class} onUpdate={onSessionUpdate} />
+      )}
+      {!isTeacher && <SchoolGroupEditor session={session} onUpdate={onSessionUpdate} />}
       <ProfileCard title="Account details">
         <DetailGrid items={accountItems} />
       </ProfileCard>
 
+      {isTeacher && (
+        <ProfileCard title="Teaching details">
+          <DetailGrid items={[
+            { label: 'Board of education', value: profile?.details?.board },
+            { label: 'Subject taught', value: profile?.details?.subject },
+            { label: 'Institute', value: profile?.details?.institution },
+          ]} />
+        </ProfileCard>
+      )}
+
       <ProfileCard
-        title="Learning setup"
+        title={isTeacher ? 'Preferences' : 'Learning setup'}
         description="Preferences saved during registration and onboarding."
       >
         <DetailGrid items={preferenceItems} />
@@ -220,29 +237,31 @@ export default function ProfilePage({ user, session, onSessionUpdate }) {
         )}
       </ProfileCard>
 
-      <ProfileCard title="Subject interests">
-        {subjects.length > 0 ? (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {subjects.map((subject, index) => (
-              <div
-                key={subject.id ?? `${subject.name}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5"
-              >
-                <span className="truncate text-xs font-semibold text-slate-800">
-                  {subject.name}
-                </span>
-                {subject.interest_level != null && (
-                  <InterestScale level={subject.interest_level} />
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500">
-            No subject interests added yet.
-          </p>
-        )}
-      </ProfileCard>
+      {!isTeacher && (
+        <ProfileCard title="Subject interests">
+          {subjects.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {subjects.map((subject, index) => (
+                <div
+                  key={subject.id ?? `${subject.name}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <span className="truncate text-xs font-semibold text-slate-800">
+                    {subject.name}
+                  </span>
+                  {subject.interest_level != null && (
+                    <InterestScale level={subject.interest_level} />
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">
+              No subject interests added yet.
+            </p>
+          )}
+        </ProfileCard>
+      )}
     </div>
   )
 }

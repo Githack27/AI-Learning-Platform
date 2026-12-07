@@ -7,6 +7,7 @@ export default function PreferencesStep({
   preferences,
   setPreferences,
   errors,
+  showSubjectInterests = true,
 }) {
   const update = (changes) =>
     setPreferences((prev) => ({ ...prev, ...changes }))
@@ -71,36 +72,38 @@ export default function PreferencesStep({
           error={errors['preferences.goal_ids']}
         />
       </fieldset>
-      <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className={`${labelClass} mb-1`}>
-          Make room for your interests{' '}
-          <span className={optionalBadgeClass}>Optional</span>
-        </legend>
-        <p className="mb-3 text-xs leading-relaxed text-slate-500">
-          Pick your subjects. You can be curious about more than one thing.
-        </p>
-        <MultiSelectDropdown
-          label="Subjects and interests"
-          optional
-          options={options.subjects}
-          value={preferences.subjects.map((subject) => subject.subject_id)}
-          onChange={(ids) =>
-            update({
-              subjects: ids.map(
-                (id) =>
-                  preferences.subjects.find(
-                    (subject) => subject.subject_id === id,
-                  ) ?? { subject_id: id, interest_level: 3 },
-              ),
-            })
-          }
-          placeholder="Choose subjects to explore"
-          allowSearch
-          searchPlaceholder="Find a subject…"
-          error={errors['preferences.subjects']}
-        />
-      </fieldset>
-      {preferences.subjects.length > 0 && (
+      {showSubjectInterests && (
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className={`${labelClass} mb-1`}>
+            Make room for your interests{' '}
+            <span className={optionalBadgeClass}>Optional</span>
+          </legend>
+          <p className="mb-3 text-xs leading-relaxed text-slate-500">
+            Pick your subjects. You can be curious about more than one thing.
+          </p>
+          <MultiSelectDropdown
+            label="Subjects and interests"
+            optional
+            options={options.subjects}
+            value={preferences.subjects.map((subject) => subject.subject_id)}
+            onChange={(ids) =>
+              update({
+                subjects: ids.map(
+                  (id) =>
+                    preferences.subjects.find(
+                      (subject) => subject.subject_id === id,
+                    ) ?? { subject_id: id, interest_level: 3 },
+                ),
+              })
+            }
+            placeholder="Choose subjects to explore"
+            allowSearch
+            searchPlaceholder="Find a subject…"
+            error={errors['preferences.subjects']}
+          />
+        </fieldset>
+      )}
+      {showSubjectInterests && preferences.subjects.length > 0 && (
         <div className="grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
           <p className="m-0 border-b border-slate-200/80 pb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
             How interested are you?

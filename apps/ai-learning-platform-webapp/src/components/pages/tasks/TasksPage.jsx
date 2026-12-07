@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import TaskComposerCard from './TaskComposerCard.jsx'
 import { useHomework } from './useHomework.js'
 import ProtectedWork from './ProtectedWork.jsx'
 import { InAppOnlyIcon } from './TaskIcons.jsx'
 import { STATUS_FILTERS, STATUS_META } from './tasksData.js'
 
+import ClassAssignment from './ClassAssignment.jsx'
+
 function TaskSlipCard({ task, selected, onSelect }) {
+  let marksLabel = task.estimatedMinutes ? `~${task.estimatedMinutes}m` : ''
+  if (task.source === 'teacher') {
+    marksLabel = task.reviewedAt ? `${task.score}/${task.maxMarks}` : `${task.maxMarks} marks`
+    if (task.status === 'submitted' && !task.reviewedAt) marksLabel = 'Awaiting review'
+  } else if (task.status === 'submitted') {
+    marksLabel = task.score == null ? 'Awaiting review' : `${task.score}%`
+  }
   const meta = task.isPastDue
     ? {
         shortLabel: 'Past due',
@@ -38,7 +47,7 @@ function TaskSlipCard({ task, selected, onSelect }) {
                 task.status === 'submitted' ? 'bg-white' : meta.dotClass
               }`}
             />
-            {meta.shortLabel}
+            {task.reviewedAt ? 'Reviewed' : meta.shortLabel}
           </span>
         </div>
 
@@ -47,26 +56,22 @@ function TaskSlipCard({ task, selected, onSelect }) {
         </p>
 
         <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
-          {task.chapter}
+          {task.source === 'teacher' ? `Assigned by ${task.teacher}` : task.chapter}
         </p>
       </div>
 
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[10.5px] text-slate-400">
         <span>
-          Due{' '}
-          {new Date(task.dueAt).toLocaleString('en-IN', {
+          {task.dueAt ? 'Due ' + new Date(task.dueAt).toLocaleString('en-IN', {
             timeZone: 'Asia/Kolkata',
             day: 'numeric',
             month: 'short',
             hour: 'numeric',
             minute: '2-digit',
-          })}{' '}
-          IST
+          }) + ' IST' : 'No due date'}
         </span>
         <span className="font-medium text-slate-600">
-          {task.status === 'submitted'
-            ? `${task.score}%`
-            : `~${task.estimatedMinutes}m`}
+          {marksLabel}
         </span>
       </div>
     </button>
@@ -81,11 +86,10 @@ function EmptyDeckNotice() {
     >
       <div className="min-w-0">
         <p className="font-display text-[13px] font-semibold text-slate-900">
-          Practice deck is clear
+          No tasks yet
         </p>
         <p className="mt-0.5 text-xs text-slate-600">
-          Extended concept conversations with your tutor unlock short follow-up
-          worksheets right here.
+          Your teacher assignments and tutor homework will appear here.
         </p>
       </div>
       <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
@@ -96,11 +100,12 @@ function EmptyDeckNotice() {
   )
 }
 
-export default function TasksPage({ onContextChange, onDiscuss }) {
-  const [selectedId, setSelectedId] = useState('')
+export default function TasksPage({ onContextChange, onDiscuss, institute, onProfile }) {
+  const [selection, setSelection] = useState(null)
+  const [classNotice, setClassNotice] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [subjectFilter, setSubjectFilter] = useState('all')
-  const data = useHomework(selectedId, statusFilter, subjectFilter)
+  const data = useHomework(selection, statusFilter, subjectFilter)
   const tasks = data.items
 
   const subjects = ['all', ...data.subjects]
@@ -112,44 +117,18 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
     overdue: data.stats?.overdue || 0,
   }
 
-  const filteredTasks = useMemo(
-    () =>
-      tasks.filter((item) => {
-        const matchesStatus =
-          statusFilter === 'all' ||
-          (statusFilter === 'overdue'
-            ? item.isPastDue
-            : item.status === statusFilter)
-        const matchesSubject =
-          subjectFilter === 'all' || item.subject === subjectFilter
-        return matchesStatus && matchesSubject
-      }),
-    [tasks, statusFilter, subjectFilter],
-  )
-
-  const selectedSummary = useMemo(() => {
-    if (!selectedId) return null
-    return filteredTasks.find((item) => item.id === selectedId) ?? null
-  }, [filteredTasks, selectedId])
-
-  const selectedTask = data.task?.id === selectedSummary?.id ? data.task : null
+  const selectedSummary = tasks.find(item => item.id === selection?.id && item.source === selection?.source)
+  const tutorId = selectedSummary?.source === 'tutor' ? selectedSummary.id : undefined
+  const selectedTask = data.task?.id === tutorId ? data.task : null
   useEffect(() => {
-    onContextChange?.({ taskId: selectedSummary?.id })
-  }, [selectedSummary?.id, onContextChange])
+    onContextChange?.({ taskId: tutorId })
+  }, [tutorId, onContextChange])
+  const nextOpenTask = tasks.find(item => item !== selectedSummary && !item.isPastDue &&
+    (item.status === 'ready' || item.status === 'draft'))
 
-  const nextOpenTask = useMemo(
-    () =>
-      tasks.find(
-        (item) =>
-          item.id !== selectedTask?.id &&
-          (item.status === 'ready' || item.status === 'draft'),
-      ) ?? null,
-    [tasks, selectedTask],
-  )
-
-  function handleSelectTask(taskId) {
+  function handleSelectTask(task) {
     if (data.busy) return
-    setSelectedId((prev) => (prev === taskId ? '' : taskId))
+    setSelection(task === selectedSummary ? null : { id: task.id, source: task.source })
   }
 
   return (
@@ -157,9 +136,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-xl font-semibold tracking-tight text-slate-900">
-              Tasks
-            </h1>
+            <h1 className="font-display text-xl font-semibold tracking-tight text-slate-900">Tasks</h1>
             {data.stats?.average_score != null && (
               <span className="text-xs font-medium text-slate-500 tabular-nums">
                 · Avg{' '}
@@ -196,6 +173,11 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
             </div>
           )}
         </div>
+        {onProfile && !institute && (
+          <button type="button" className="text-sm font-semibold text-brand" onClick={onProfile}>
+            Add your institute in Profile to receive teacher assignments
+          </button>
+        )}
 
         <div
           role="tablist"
@@ -209,6 +191,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
                 key={tab.id}
                 type="button"
                 role="tab"
+                aria-label={`${tab.label} ${counts[tab.id]}`}
                 aria-selected={active}
                 disabled={data.busy}
                 onClick={() => setStatusFilter(tab.id)}
@@ -228,6 +211,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
         </div>
       </div>
 
+      {classNotice && <p role="status" className="text-sm font-medium text-emerald-800">{classNotice}</p>}
       {data.submissionScore != null && (
         <p
           role="status"
@@ -239,7 +223,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
       )}
       {data.loading && (
         <p role="status" className="text-sm text-slate-500">
-          Loading your homework…
+          Loading your tasks…
         </p>
       )}
       {data.error && (
@@ -257,7 +241,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
             }}
             className="ml-3 underline"
           >
-            Reload homework
+            Reload tasks
           </button>
         </div>
       )}
@@ -268,14 +252,10 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
         </p>
       )}
 
-      {tasks.length > 0 && filteredTasks.length === 0 ? (
+      {!data.loading && !data.error && tasks.length === 0 && (statusFilter !== 'all' || subjectFilter !== 'all') ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <p className="font-display text-sm font-semibold text-slate-900">
             No tasks match these filters
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Reset filters or continue tutoring sessions to receive new
-            check-ins.
           </p>
           <button
             type="button"
@@ -290,19 +270,19 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredTasks.length === 0 ? (
-            <EmptyDeckNotice />
+          {tasks.length === 0 ? (
+            !data.loading && !data.error && <EmptyDeckNotice />
           ) : (
             <div
               className="grid grid-cols-1 gap-2.5 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
               aria-label="Assigned task deck"
             >
-              {filteredTasks.map((task) => (
+              {tasks.map((task) => (
                 <TaskSlipCard
-                  key={task.id}
+                  key={task.source + ':' + task.id}
                   task={task}
-                  selected={selectedTask?.id === task.id}
-                  onSelect={() => handleSelectTask(task.id)}
+                  selected={selectedSummary === task}
+                  onSelect={() => handleSelectTask(task)}
                 />
               ))}
             </div>
@@ -310,6 +290,18 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
 
           {selectedSummary && (
             <div>
+              {selectedSummary.source === 'teacher' && (
+                <ClassAssignment
+                  key={selectedSummary.id}
+                  summary={selectedSummary}
+                  onClose={() => setSelection(null)}
+                  onSubmitted={() => {
+                    setClassNotice(`Submitted “${selectedSummary.title}” for teacher review.`)
+                    if (statusFilter === 'ready') setStatusFilter('submitted')
+                    window.dispatchEvent(new Event('homework-updated'))
+                  }}
+                />
+              )}
               {data.opening && (
                 <p role="status" className="mb-3 text-xs text-slate-500">
                   Opening protected workspace…
@@ -327,7 +319,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
                     draftFeedback={data.notice}
                     onChangeAnswer={data.updateAnswer}
                     onDiscuss={onDiscuss}
-                    onClose={() => setSelectedId('')}
+                    onClose={() => setSelection(null)}
                     onSelectConfidence={(confidence) =>
                       data.update({ confidence })
                     }
@@ -337,7 +329,7 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
                       if (nextOpenTask) {
                         setStatusFilter('all')
                         setSubjectFilter('all')
-                        setSelectedId(nextOpenTask.id)
+                        setSelection({ id: nextOpenTask.id, source: nextOpenTask.source })
                       }
                     }}
                     hasNextOpenTask={Boolean(nextOpenTask)}
@@ -359,6 +351,8 @@ export default function TasksPage({ onContextChange, onDiscuss }) {
           Load earlier tasks
         </button>
       )}
+      <button type="button" disabled={data.loading} onClick={() => data.refresh()}
+        className="text-xs font-semibold text-brand">Refresh tasks</button>
     </div>
   )
 }

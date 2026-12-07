@@ -25,7 +25,7 @@ function defineSkill(file, schema, maxTokens, minTokens = 1500) {
 export const skills = Object.freeze({
   coding_generate: defineSkill('coding_generate.md', designSchema, 2000, 450),
   coding_evaluate: defineSkill('coding_evaluate.md', estimateSchema, 320, 80),
-  coding_hint: defineSkill('coding_hint.md', hintSchema, 160, 40),
+  coding_hint: defineSkill('coding_hint.md', hintSchema, 280, 100),
   exam_outline: defineSkill('exam_outline.md', outlineSchema, 7500),
   exam_create: defineSkill('exam_create.md', examDecision, 9000),
   lesson_capture: defineSkill(

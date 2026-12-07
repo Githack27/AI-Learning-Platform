@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 const id = z.number().int().positive().max(32767)
+export { id as lookupId }
 const optionalId = id.nullish()
 const optionalText = (length) => z.string().trim().max(length).optional()
 const year = z

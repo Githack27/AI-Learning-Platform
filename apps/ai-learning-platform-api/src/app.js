@@ -1,3 +1,5 @@
+import { registerClassTaskRoutes } from './teachers/tasks/routes.js'
+import { registerInstituteRoute } from './auth/institute-route.js'
 import { registerQuizRoutes } from './quiz/routes.js'
 import { registerExamRoutes } from './exams/routes.js'
 import { startMemoryWorker } from './assistant/memory-worker.js'
@@ -107,6 +109,8 @@ export function buildApp({
     // Register after the cookie and rate-limit plugins have installed their hooks.
     app.register(async (routes) => {
       registerLookupRoutes(routes, db)
+      registerClassTaskRoutes(routes, db)
+      registerInstituteRoute(routes, db)
       registerChallengeRoutes(routes, db, {worker:homeworkWorker,fetcher:assistantFetcher,codeFetcher})
       registerExamRoutes(routes, db, { worker: homeworkWorker, fetcher: assistantFetcher, cameraFetcher: examCameraFetcher })
       registerQuizRoutes(routes, db, {
